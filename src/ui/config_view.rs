@@ -78,7 +78,7 @@ pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
         key("L"),
         lbl(" connect CSES  "),
         key("esc"),
-        lbl(" cancel"),
+        lbl(" cancel  Practice Goal: blank = auto"),
     ]));
     frame.render_widget(help, chunks[2]);
 }

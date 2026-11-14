@@ -115,18 +115,8 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
         )));
     }
 
-    // Text-entry overlay for goal / tag filter.
+    // Text-entry overlay for the tag filter.
     match app.practice_input {
-        PracticeInput::Goal => {
-            lines.push(Line::from(vec![
-                Span::styled(" goal rating: ", Style::default().fg(t.accent)),
-                Span::styled(
-                    format!("{}▏", app.practice_input_buf),
-                    Style::default().fg(t.fg).add_modifier(Modifier::BOLD),
-                ),
-                Span::styled("  (enter to set, esc to cancel)", Style::default().fg(t.dim)),
-            ]));
-        }
         PracticeInput::Tags => {
             lines.push(Line::from(vec![
                 Span::styled(" tag filter: ", Style::default().fg(t.accent)),
@@ -289,12 +279,8 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
             txt("mode  "),
             key("f "),
             txt("tags  "),
-            key("[/] "),
-            txt("goal  "),
-            key("t "),
-            txt("goal#  "),
             key("y "),
-            txt("recency"),
+            txt("recency  goal in Config"),
         ])),
         area,
     );

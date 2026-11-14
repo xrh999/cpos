@@ -296,7 +296,6 @@ impl Tab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PracticeInput {
     None,
-    Goal,
     Tags,
 }
 
@@ -390,8 +389,6 @@ pub struct App {
 
     // Goal rating shared by the Practice header and the plan mode.
     pub target_rating: u32,
-    /// False until the user picks a goal, so we can auto-default from their rating.
-    pub target_user_set: bool,
 
     pub contests: Vec<Contest>,
     pub contest_selected: usize,
@@ -457,6 +454,9 @@ pub enum TemplateInput {
 impl App {
     pub fn new(config: Config) -> Self {
         let theme = Theme::from_name(&config.theme);
+        let target_rating = config
+            .practice_goal_rating
+            .unwrap_or_else(|| crate::engine::target::next_milestone_above(1200));
         App {
             running: true,
             active_tab: Tab::Dashboard,
@@ -497,8 +497,7 @@ impl App {
             practice_min_year: None,
             practice_input: PracticeInput::None,
             practice_input_buf: String::new(),
-            target_rating: crate::engine::target::next_milestone_above(1200),
-            target_user_set: false,
+            target_rating,
             contests: Vec::new(),
             contest_selected: 0,
             status_message: "Press 'r' to sync with Codeforces and CSES".to_string(),
@@ -744,7 +743,9 @@ impl App {
     pub fn compute_practice(&mut self) {
         use crate::engine::target;
         let user_rating = self.rating_history.last().map(|r| r.new_rating);
-        if !self.target_user_set {
+        if let Some(goal) = self.config.practice_goal_rating {
+            self.target_rating = target::clamp_target(goal);
+        } else {
             let basis = user_rating.unwrap_or(target::TARGET_MIN);
             self.target_rating = target::next_milestone_above(basis);
         }
@@ -792,14 +793,9 @@ impl App {
         self.compute_practice();
     }
 
-    /// Commit the text typed into the Practice tab's input field (goal or tags).
+    /// Commit the text typed into the Practice tab's tag filter.
     pub fn apply_practice_input(&mut self) {
         match self.practice_input {
-            PracticeInput::Goal => {
-                if let Ok(rating) = self.practice_input_buf.trim().parse::<u32>() {
-                    self.set_target_rating(rating);
-                }
-            }
             PracticeInput::Tags => {
                 self.practice_tags = self
                     .practice_input_buf
@@ -814,22 +810,6 @@ impl App {
         }
         self.practice_input = PracticeInput::None;
         self.practice_input_buf.clear();
-    }
-
-    /// Step the goal up/down through CF rank milestones and re-run the engine.
-    pub fn target_cycle(&mut self, dir: i32) {
-        self.target_user_set = true;
-        self.target_rating = crate::engine::target::cycle_milestone(self.target_rating, dir);
-        self.practice_selected = 0;
-        self.compute_practice();
-    }
-
-    /// Set an exact custom goal rating and re-run the engine.
-    pub fn set_target_rating(&mut self, rating: u32) {
-        self.target_user_set = true;
-        self.target_rating = crate::engine::target::clamp_target(rating);
-        self.practice_selected = 0;
-        self.compute_practice();
     }
 
     pub fn practice_scroll_down(&mut self) {
@@ -1641,6 +1621,13 @@ impl App {
                     "hidden".to_string()
                 },
             ),
+            (
+                "Practice Goal",
+                self.config
+                    .practice_goal_rating
+                    .map(|rating| rating.to_string())
+                    .unwrap_or_else(|| "auto (rating-based)".to_string()),
+            ),
         ]
     }
 
@@ -1674,13 +1661,33 @@ impl App {
     pub fn start_config_edit(&mut self) {
         let fields = self.config_fields();
         if let Some((_, val)) = fields.get(self.config_selected) {
-            self.config_edit_buf = val.clone();
+            self.config_edit_buf = if self.config_selected == 7
+                && self.config.practice_goal_rating.is_none()
+            {
+                String::new()
+            } else {
+                val.clone()
+            };
             self.config_editing = true;
         }
     }
 
     pub fn save_config_edit(&mut self) {
         let old_workspace_root = (self.config_selected == 3).then(|| workspace::root(&self.config));
+        let goal_setting = if self.config_selected == 7 {
+            let value = self.config_edit_buf.trim();
+            if value.is_empty() {
+                Some(None)
+            } else if let Ok(rating) = value.parse::<u32>() {
+                Some(Some(crate::engine::target::clamp_target(rating)))
+            } else {
+                self.status_message =
+                    "Practice goal must be a rating number, or empty for automatic".to_string();
+                return;
+            }
+        } else {
+            None
+        };
 
         match self.config_selected {
             0 => {
@@ -1724,6 +1731,9 @@ impl App {
                     Some(v.to_string())
                 };
             }
+            7 => {
+                self.config.practice_goal_rating = goal_setting.flatten();
+            }
             _ => {}
         }
 
@@ -1736,7 +1746,15 @@ impl App {
 
         self.config_editing = false;
         let saved_cses = self.config_selected == 5;
-        let _ = self.config.save();
+        if self.config_selected == 7 {
+            self.practice_selected = 0;
+            self.compute_practice();
+        }
+        if let Err(error) = self.config.save() {
+            self.status_message =
+                format!("Configuration changed but could not be saved: {error}");
+            return;
+        }
         self.status_message = if saved_cses && self.config.cses_session.is_some() {
             "CSES cookie saved — press r to sync, or visit cses.fi/problemset/list/ logged in"
                 .to_string()
@@ -2141,5 +2159,35 @@ mod tests {
         let report = app.practice.as_ref().expect("practice report");
         assert_eq!(report.summary.goal, 1200);
         assert_eq!(report.summary.official_rating, None);
+    }
+
+    #[test]
+    fn configured_practice_goal_is_used_by_recommendations() {
+        let config = Config {
+            practice_goal_rating: Some(1750),
+            ..Config::default()
+        };
+        let mut app = App::new(config);
+        app.compute_practice();
+
+        assert_eq!(app.target_rating, 1750);
+        assert_eq!(
+            app.practice.as_ref().expect("practice report").summary.goal,
+            1750
+        );
+    }
+
+    #[test]
+    fn practice_goal_is_available_in_settings() {
+        let mut app = App::new(Config::default());
+        let fields = app.config_fields();
+        let (label, value) = fields.last().expect("practice goal setting");
+        assert_eq!(*label, "Practice Goal");
+        assert_eq!(value, "auto (rating-based)");
+
+        app.config_selected = 7;
+        app.start_config_edit();
+        assert!(app.config_editing);
+        assert!(app.config_edit_buf.is_empty());
     }
 }

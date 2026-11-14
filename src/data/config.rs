@@ -30,6 +30,10 @@ pub struct Config {
     pub cses_session: Option<String>,
     #[serde(default = "default_show_problem_tags")]
     pub show_problem_tags: bool,
+    /// Persistent Codeforces rating goal for Practice; `None` follows the
+    /// user's current rating.
+    #[serde(default)]
+    pub practice_goal_rating: Option<u32>,
 }
 
 fn default_theme() -> String {
@@ -94,6 +98,7 @@ impl Default for Config {
             editor: None,
             cses_session: None,
             show_problem_tags: default_show_problem_tags(),
+            practice_goal_rating: None,
         }
     }
 }
@@ -279,5 +284,30 @@ mod tests {
 
         let config: Config = toml::from_str(&previous_config).unwrap();
         assert!(config.show_problem_tags);
+    }
+
+    #[test]
+    fn missing_practice_goal_setting_defaults_to_auto() {
+        let serialized = toml::to_string(&Config::default()).unwrap();
+        let previous_config = serialized
+            .lines()
+            .filter(|line| !line.starts_with("practice_goal_rating ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let config: Config = toml::from_str(&previous_config).unwrap();
+        assert_eq!(config.practice_goal_rating, None);
+    }
+
+    #[test]
+    fn practice_goal_setting_round_trips() {
+        let config = Config {
+            practice_goal_rating: Some(1750),
+            ..Config::default()
+        };
+        let serialized = toml::to_string(&config).unwrap();
+        let restored: Config = toml::from_str(&serialized).unwrap();
+
+        assert_eq!(restored.practice_goal_rating, Some(1750));
     }
 }

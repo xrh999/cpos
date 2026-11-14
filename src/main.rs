@@ -1101,16 +1101,8 @@ fn handle_practice_input(
         // Cycle the engine mode (auto/weakness/push/refresh/redeem/explore/plan).
         KeyCode::Char('m') | KeyCode::Tab => app.practice_cycle_mode(1),
         KeyCode::Char('M') => app.practice_cycle_mode(-1),
-        // Step the goal through CF rank milestones.
-        KeyCode::Char('[') | KeyCode::Char('h') | KeyCode::Left => app.target_cycle(-1),
-        KeyCode::Char(']') | KeyCode::Char('l') | KeyCode::Right => app.target_cycle(1),
         // Freshness floor: any → last 2y → last 4y.
         KeyCode::Char('y') => app.practice_cycle_year(),
-        // Type an exact custom goal.
-        KeyCode::Char('t') => {
-            app.practice_input = app::PracticeInput::Goal;
-            app.practice_input_buf.clear();
-        }
         // Type a comma-separated tag filter.
         KeyCode::Char('f') => {
             app.practice_input = app::PracticeInput::Tags;
@@ -1125,7 +1117,7 @@ fn handle_practice_input(
     }
 }
 
-/// Goal / tag-filter entry field on the Practice tab.
+/// Tag-filter entry field on the Practice tab.
 fn handle_practice_text_input(app: &mut App, key: KeyCode) {
     match key {
         KeyCode::Esc => {

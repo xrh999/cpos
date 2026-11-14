@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPOS Documentation — how it works, install, and reference</title>
+  <meta name="description" content="Complete CPOS documentation: architecture, installation for the terminal app, VS Code extension and browser companion, the practice engine, configuration, and troubleshooting.">
+  <meta name="theme-color" content="#08090b">
+  <link rel="icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/docs.css">
+</head>
+<body>
+
+  <header class="dtop">
+    <button class="dtop-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a href="/" class="dtop-logo">
+      <img src="/assets/icon128.png" alt="">
+      <span>CPOS</span>
+      <span class="crumb">Docs</span>
+    </a>
+    <div class="dtop-actions">
+      <a class="dtop-link" href="https://github.com/Soham109/cpos" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.42-4.04-1.42-.55-1.38-1.34-1.75-1.34-1.75-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.3.76-1.6-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="dtop-link" href="https://discord.gg/QkdmcRKz" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.369A19.79 19.79 0 0 0 15.432 3c-.21.375-.45.88-.617 1.28a18.27 18.27 0 0 0-5.487 0A12.6 12.6 0 0 0 8.71 3 19.74 19.74 0 0 0 3.82 4.37C.733 8.95-.105 13.42.314 17.82a19.9 19.9 0 0 0 6.02 3.04c.485-.66.917-1.36 1.29-2.1-.71-.27-1.39-.6-2.03-.99.17-.13.34-.26.5-.4 3.92 1.81 8.16 1.81 12.03 0 .16.14.33.27.5.4-.64.39-1.32.72-2.03.99.37.74.8 1.44 1.29 2.1a19.88 19.88 0 0 0 6.02-3.04c.5-5.1-.84-9.53-3.5-13.45ZM8.02 15.33c-1.18 0-2.15-1.09-2.15-2.42 0-1.34.95-2.42 2.15-2.42 1.2 0 2.17 1.09 2.15 2.42 0 1.33-.95 2.42-2.15 2.42Zm7.96 0c-1.18 0-2.15-1.09-2.15-2.42 0-1.34.95-2.42 2.15-2.42 1.2 0 2.17 1.09 2.15 2.42 0 1.33-.95 2.42-2.15 2.42Z"/></svg>
+        <span>Discord</span>
+      </a>
+      <a class="dtop-cta" href="/#install">Install</a>
+    </div>
+  </header>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <nav aria-label="Documentation">
+        <div class="side-group">
+          <span>Getting started</span>
+          <a class="side-link" href="#overview">Overview</a>
+          <a class="side-link" href="#how-it-works">How CPOS works</a>
+          <a class="side-link" href="#installation">Installation</a>
+          <a class="side-link" href="#quick-start">Quick start</a>
+        </div>
+        <div class="side-group">
+          <span>Components</span>
+          <a class="side-link" href="#terminal">Terminal app</a>
+          <a class="side-link" href="#vscode">VS Code extension</a>
+          <a class="side-link" href="#companion">Browser companion</a>
+          <a class="side-link" href="#visualizer">Sample visualizer</a>
+        </div>
+        <div class="side-group">
+          <span>Going deeper</span>
+          <a class="side-link" href="#practice-engine">Practice engine</a>
+          <a class="side-link" href="#architecture">Architecture &amp; protocol</a>
+          <a class="side-link" href="#configuration">Configuration</a>
+        </div>
+        <div class="side-group">
+          <span>Help</span>
+          <a class="side-link" href="#updating">Updating</a>
+          <a class="side-link" href="#troubleshooting">Troubleshooting</a>
+          <a class="side-link" href="#community">Community</a>
+        </div>
+      </nav>
+      <div class="side-foot">
+        <a href="/" class="side-btn">← Back to the site</a>
+        <a href="/architecture">Interactive architecture graph</a>
+        <a href="https://github.com/Soham109/cpos/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      </div>
+    </aside>
+
+    <main class="doc">
+      <p class="doc-eyebrow">Documentation</p>
+      <h1>Everything CPOS does, and how.</h1>
+      <p class="doc-lead">
+        CPOS — the Competitive Programming Operating System — removes the copy-paste layer
+        between a judge page and your editor. Open a problem in your browser and a solution
+        file appears in your folder with the samples attached; run them with one key and
+        submit without touching the judge form. This page explains how the pieces fit
+        together, how to install them, and every setting you can reach.
+      </p>
+      <div class="chips">
+        <span class="chip">terminal <b>v0.3.0</b></span>
+        <span class="chip">vs code <b>v0.6.3</b></span>
+        <span class="chip">companion <b>v0.17.1</b></span>
+        <span class="chip">license <b>MIT</b></span>
+      </div>
+
+      <!-- ───────────────────────── Overview ───────────────────────── -->
+      <section id="overview">
+        <h2>Overview<a class="anchor" href="#overview">#</a></h2>
+        <p>
+          CPOS is three local clients that share the same files and talk to each other over
+          <code>127.0.0.1</code>. There are no accounts, no external servers, and no tracking —
+          your code, your judge sessions, and your progress data never leave your machine.
+        </p>
+        <div class="card-row">
+          <div class="card">
+            <span class="tagline">browser</span>
+            <strong>Browser companion</strong>
+            <p>Captures samples and statements from Codeforces, CSES, and AtCoder, and autofills the judge submit form in your logged-in tab. Adds optional practice and on-page tooling.</p>
+          </div>
+          <div class="card">
+            <span class="tagline">editor</span>
+            <strong>VS Code extension</strong>
+            <p>A side panel with your sample tests, Run All, Submit, and a native Statement tab. Compiles and runs locally with per-test diffs.</p>
+          </div>
+          <div class="card">
+            <span class="tagline">terminal</span>
+            <strong>Terminal app (TUI)</strong>
+            <p>A Rust terminal cockpit: problem catalog, contests, analytics, skill-model recommendations, and a goal-based practice plan.</p>
+          </div>
+        </div>
+        <p>
+          Install all three for the full experience. The browser companion is required for
+          capture and submit; the VS Code extension and the terminal app can each work
+          alone on top of it, or together — they stay in sync automatically.
+        </p>
+        <div class="note">
+          <strong>Local-first by design.</strong> Every feature runs against public judge data
+          plus a localhost API. CPOS never reads or stores your judge passwords or session
+          cookies — submitting reuses the login that already exists in your browser.
+        </div>
+      </section>
+
+      <!-- ───────────────────────── How it works ───────────────────────── -->
+      <section id="how-it-works">
+        <h2>How CPOS works<a class="anchor" href="#how-it-works">#</a></h2>
+        <p>
+          The core loop is capture → code → run → submit. Here is the whole flow from
+          opening a problem to seeing your verdict:
+        </p>
+        <ol class="steps">
+          <li>
+            <strong>Pick your folder</strong>
+            <p>Open any folder in VS Code, or let the terminal app use <code>~/cpos</code>. This is where solution files will be created.</p>
+          </li>
+          <li>
+            <strong>Open a problem in your browser</strong>
+            <p>Any Codeforces, CSES, or AtCoder problem page. Log in first if you plan to submit later.</p>
+          </li>
+          <li>
+            <strong>CPOS captures it</strong>
+            <p>The companion's content script reads the public sample inputs and outputs (and the full statement) from the page and <code>POST</code>s them to CPOS on your machine.</p>
+          </li>
+          <li>
+            <strong>A file appears</strong>
+            <p>For example <code>1971D.cpp</code>, created from your template with the sample tests attached in the panel.</p>
+          </li>
+          <li>
+            <strong>Write your solution</strong>
+            <p>In VS Code, in the in-browser editor, or in a terminal editor launched from the TUI.</p>
+          </li>
+          <li>
+            <strong>Run samples</strong>
+            <p><em>Run All</em> in the panel or <kbd>T</kbd> in the terminal — CPOS compiles locally and diffs each sample's output.</p>
+          </li>
+          <li>
+            <strong>Submit</strong>
+            <p>CPOS queues your code and the companion autofills the judge's submit form in your existing logged-in tab, picking the newest matching compiler.</p>
+          </li>
+        </ol>
+
+        <h3>The three clients on one machine</h3>
+        <div class="diagram">
+          <svg viewBox="0 0 720 352" role="img" aria-label="CPOS architecture: the browser companion talks to the VS Code extension on port 27122 and the terminal app on port 27121; both apps share the same config and cache directories.">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L10 5L0 10z" fill="#727d87"/>
+              </marker>
+              <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L10 5L0 10z" fill="#c4b5fd"/>
+              </marker>
+            </defs>
+            <!-- judge sites -->
+            <rect x="250" y="10" width="220" height="44" rx="2" fill="#111419" stroke="#252c34"/>
+            <text x="360" y="29" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="10">public judge pages</text>
+            <text x="360" y="44" text-anchor="middle" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600">Codeforces · CSES · AtCoder</text>
+            <line x1="360" y1="56" x2="360" y2="86" stroke="#727d87" stroke-width="1.3" marker-end="url(#arr)" marker-start="url(#arr)"/>
+            <!-- browser companion -->
+            <rect x="235" y="88" width="250" height="56" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="360" y="111" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="13" font-weight="700">Browser companion</text>
+            <text x="360" y="130" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="10">reads DOM · autofills submit form</text>
+            <!-- orthogonal split: companion down, across, down into both apps -->
+            <path d="M360 144 V166 H180 V206" fill="none" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arrA)"/>
+            <path d="M360 166 H540 V206" fill="none" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arrA)"/>
+            <text x="172" y="192" text-anchor="end" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9.5">capture · submit poll</text>
+            <text x="548" y="192" text-anchor="start" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9.5">capture · submit poll</text>
+            <!-- vscode -->
+            <rect x="60" y="208" width="240" height="58" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="180" y="232" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="13" font-weight="700">VS Code extension</text>
+            <text x="180" y="251" text-anchor="middle" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-size="10.5">127.0.0.1:27122</text>
+            <!-- tui -->
+            <rect x="420" y="208" width="240" height="58" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="540" y="232" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="13" font-weight="700">Terminal app (TUI)</text>
+            <text x="540" y="251" text-anchor="middle" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-size="10.5">127.0.0.1:27121</text>
+            <!-- forward captures -->
+            <line x1="302" y1="244" x2="418" y2="244" stroke="#727d87" stroke-width="1.3" marker-end="url(#arr)" marker-start="url(#arr)"/>
+            <text x="360" y="236" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="9.5">forward captures</text>
+            <!-- shared dirs -->
+            <line x1="180" y1="266" x2="180" y2="306" stroke="#38424c" stroke-width="1.2"/>
+            <line x1="540" y1="266" x2="540" y2="306" stroke="#38424c" stroke-width="1.2"/>
+            <rect x="120" y="306" width="480" height="30" rx="2" fill="#111419" stroke="#252c34"/>
+            <text x="360" y="325" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="10">shared config · templates · SQLite cache</text>
+          </svg>
+          <p class="diagram-caption">The companion polls both ports, so capture and submit work whether one or both apps are running.</p>
+        </div>
+
+        <h3>Why submit works the way it does</h3>
+        <p>
+          CPOS deliberately does <strong>not</strong> post solutions to the judges over HTTP.
+          That approach fights anti-bot protection and fragile session handling. Instead, the
+          editor queues the submission locally, and the companion autofills the real submit
+          form in your own logged-in tab and activates the submit control — the same thing
+          you would do by hand, minus the copy-paste:
+        </p>
+        <div class="diagram">
+          <svg viewBox="0 0 720 158" role="img" aria-label="Submit flow: the editor queues a submission at /pending-submit, the companion polls it, autofills the judge form in the logged-in tab, then confirms consumption.">
+            <defs>
+              <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L10 5L0 10z" fill="#c4b5fd"/>
+              </marker>
+            </defs>
+            <rect x="14" y="34" width="168" height="56" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="98" y="58" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Editor / TUI</text>
+            <text x="98" y="76" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="9.5">Submit pressed</text>
+            <rect x="266" y="34" width="188" height="56" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="360" y="58" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Companion</text>
+            <text x="360" y="76" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="9.5">polls /pending-submit</text>
+            <rect x="538" y="34" width="168" height="56" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="622" y="58" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Judge tab</text>
+            <text x="622" y="76" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="9.5">your logged-in session</text>
+            <!-- editor <-> companion -->
+            <line x1="182" y1="52" x2="264" y2="52" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr2)"/>
+            <line x1="264" y1="74" x2="182" y2="74" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr2)"/>
+            <text x="223" y="26" text-anchor="middle" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9">1 · queue code</text>
+            <line x1="223" y1="32" x2="223" y2="46" stroke="#252c34" stroke-width="1"/>
+            <text x="223" y="106" text-anchor="middle" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9">4 · consumed ✓</text>
+            <line x1="223" y1="80" x2="223" y2="96" stroke="#252c34" stroke-width="1"/>
+            <!-- companion -> judge -->
+            <line x1="454" y1="62" x2="536" y2="62" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr2)"/>
+            <text x="495" y="26" text-anchor="middle" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9">2 · autofill</text>
+            <line x1="495" y1="32" x2="495" y2="56" stroke="#252c34" stroke-width="1"/>
+            <text x="495" y="106" text-anchor="middle" fill="#a8b0b8" font-family="JetBrains Mono, monospace" font-size="9">3 · submit</text>
+            <line x1="495" y1="68" x2="495" y2="96" stroke="#252c34" stroke-width="1"/>
+            <text x="360" y="140" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="9.5">passwords and cookies never leave the browser</text>
+          </svg>
+        </div>
+        <p>
+          The injected script runs in the page main world (required to reach the source
+          textarea), sets the hidden source field, language, and problem identifier, and
+          carefully avoids <code>change</code> events that would reset the judge's Ace editor
+          and wipe your code. The companion picks the <strong>newest matching compiler</strong>
+          in the dropdown — G++23 before G++17.
+        </p>
+      </section>
+
+      <!-- ───────────────────────── Installation ───────────────────────── -->
+      <section id="installation">
+        <h2>Installation<a class="anchor" href="#installation">#</a></h2>
+        <p>
+          Three installs, roughly two minutes. Package-manager installs use prebuilt binaries
+          from GitHub Releases — you do <strong>not</strong> need Rust, Cargo, or a C++ linker
+          to run CPOS itself.
+        </p>
+
+        <h3><svg class="h-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h7"/></svg>1 · Terminal app</h3>
+        <h4><svg class="h-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>macOS / Linux — Homebrew</h4>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>shell</span><button class="copy-btn" data-copy="brew tap Soham109/cpos https://github.com/Soham109/cpos&#10;brew install cpos&#10;cpos">Copy</button></div>
+          <pre><code>brew tap Soham109/cpos https://github.com/Soham109/cpos
+brew install cpos
+cpos</code></pre>
+        </div>
+        <h4><svg class="h-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.45 9.75 2.1v9.45H0zM10.95 1.95 24 0v11.4H10.95zM0 12.6h9.75v9.45L0 20.55zM10.95 12.6H24V24l-13.05-1.95z"/></svg>Windows — Scoop</h4>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>powershell</span><button class="copy-btn" data-copy="scoop bucket add cpos https://github.com/Soham109/cpos&#10;scoop install cpos&#10;cpos">Copy</button></div>
+          <pre><code>scoop bucket add cpos https://github.com/Soham109/cpos
+scoop install cpos
+cpos</code></pre>
+        </div>
+        <h4>No package manager? Installer scripts</h4>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>macos / linux</span><button class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/Soham109/cpos/main/install.sh | sh">Copy</button></div>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/Soham109/cpos/main/install.sh | sh</code></pre>
+        </div>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>windows powershell</span><button class="copy-btn" data-copy="irm https://raw.githubusercontent.com/Soham109/cpos/main/install.ps1 | iex">Copy</button></div>
+          <pre><code>irm https://raw.githubusercontent.com/Soham109/cpos/main/install.ps1 | iex</code></pre>
+        </div>
+        <p>
+          The Unix script installs to <code>~/.local/bin/cpos</code> (add it to your
+          <code>PATH</code> if needed); the Windows script installs under
+          <code>%LOCALAPPDATA%\Programs\CPOS\bin</code> and updates your user PATH.
+          Pin a version with <code>CPOS_VERSION=0.2.2</code> before the command.
+        </p>
+        <h4>Manual download</h4>
+        <div class="table-scroll">
+          <table>
+            <tr><th>OS</th><th>Release asset</th></tr>
+            <tr><td>macOS Apple Silicon</td><td><code>cpos-aarch64-apple-darwin.tar.gz</code></td></tr>
+            <tr><td>macOS Intel</td><td><code>cpos-x86_64-apple-darwin.tar.gz</code></td></tr>
+            <tr><td>Linux x64</td><td><code>cpos-x86_64-unknown-linux-gnu.tar.gz</code></td></tr>
+            <tr><td>Windows x64</td><td><code>cpos-x86_64-pc-windows-msvc.zip</code></td></tr>
+          </table>
+        </div>
+        <p>
+          Grab the asset from the <a href="https://github.com/Soham109/cpos/releases/latest" target="_blank" rel="noopener">latest GitHub Release</a>
+          and put <code>cpos</code> on your PATH. Building from source is also possible with
+          <code>cargo install --git https://github.com/Soham109/cpos</code> (requires a Rust toolchain).
+        </p>
+
+        <h3><svg class="h-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"/></svg>2 · VS Code extension</h3>
+        <p>
+          Install <a href="https://marketplace.visualstudio.com/items?itemName=sohamaggarwal.cpos-vscode" target="_blank" rel="noopener">CPOS from the VS Code Marketplace</a>,
+          or search "CPOS" in the Extensions view. It updates automatically from the Marketplace.
+        </p>
+
+        <h3><svg class="h-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/></svg>3 · Browser companion</h3>
+        <p>
+          <strong>Chrome / Edge / Brave</strong> — install from the
+          <a href="https://chromewebstore.google.com/detail/gjnbapmjonegeeamdeahcoojgokeogmm" target="_blank" rel="noopener">Chrome Web Store</a>.
+          Updates are automatic.
+        </p>
+        <p>
+          <strong>Firefox</strong> — a source install for now (AMO publishing is planned):
+        </p>
+        <ol>
+          <li>Clone the repo: <code>git clone https://github.com/Soham109/cpos</code></li>
+          <li>Open <code>about:debugging#/runtime/this-firefox</code></li>
+          <li>Click <strong>Load Temporary Add-on…</strong> and select <code>extensions/firefox/manifest.json</code></li>
+        </ol>
+        <div class="warn">
+          <strong>Safari is not supported.</strong> The companion needs Chrome, Edge, Brave,
+          or Firefox, and you must stay logged in to the judge in that same browser profile
+          for submit to work.
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Quick start ───────────────────────── -->
+      <section id="quick-start">
+        <h2>Quick start<a class="anchor" href="#quick-start">#</a></h2>
+
+        <h3>First run: the setup wizard</h3>
+        <p>The first time you launch <code>cpos</code>, a 4-step wizard runs:</p>
+        <ol class="steps">
+          <li>
+            <strong>Handle</strong>
+            <p>Type your Codeforces handle — it drives sync, analytics, and recommendations.</p>
+          </li>
+          <li>
+            <strong>Language</strong>
+            <p>Pick your default language with <kbd>←</kbd>/<kbd>→</kbd>.</p>
+          </li>
+          <li>
+            <strong>Template</strong>
+            <p>Copy your solution template and press <kbd>v</kbd> to paste it whole (multi-line formatting preserved), or press <kbd>Tab</kbd> to switch to <em>Upload</em> and load it from a file path. Leave blank for the built-in template.</p>
+          </li>
+          <li>
+            <strong>CSES (optional)</strong>
+            <p>Press <kbd>o</kbd> to open the CSES login and paste your <code>PHPSESSID</code> cookie to sync solved problems — or skip and set it later in Config.</p>
+          </li>
+        </ol>
+        <p>
+          Re-run the wizard any time by clearing your handle in <code>config.toml</code>.
+        </p>
+
+        <h3>Your first problem, end to end</h3>
+        <ol class="steps">
+          <li>
+            <strong>Open a folder in VS Code</strong>
+            <p>CPOS creates solution files here. (Skipping VS Code? The TUI uses <code>~/cpos</code>.)</p>
+          </li>
+          <li>
+            <strong>Visit a problem page</strong>
+            <p>Say <a href="https://codeforces.com/problemset/problem/1971/D" target="_blank" rel="noopener">Codeforces 1971D</a>. The companion badge confirms the capture; <code>1971D.cpp</code> appears with samples loaded in the CPOS panel.</p>
+          </li>
+          <li>
+            <strong>Solve, then Run All</strong>
+            <p>Every sample compiles and runs locally with a per-test diff. <kbd>T</kbd> does the same in the terminal.</p>
+          </li>
+          <li>
+            <strong>Submit</strong>
+            <p>Press <strong>Submit</strong> in the panel (or <kbd>s</kbd> in the TUI). Your browser opens the judge's submit page, the form fills itself, and off it goes.</p>
+          </li>
+        </ol>
+        <div class="note">
+          <strong>Where files go:</strong> VS Code saves in your open folder
+          (<code>cpos.saveLocation: workspaceFolder</code>). The terminal defaults to
+          <code>~/cpos/</code> but reuses the VS Code folder once captures have been synced
+          from it.
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Terminal app ───────────────────────── -->
+      <section id="terminal">
+        <h2>Terminal app<a class="anchor" href="#terminal">#</a></h2>
+        <p>
+          The TUI is a full practice cockpit: browse the catalog, sync your rating, track
+          contests, read statements, run samples, and get recommendations — without opening
+          a judge tab. Keep it running while you code in VS Code; both see the same captures,
+          submits, and progress.
+        </p>
+
+        <h3>Keys</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Key</th><th>What it does</th></tr>
+            <tr><td><kbd>o</kbd> / <kbd>Enter</kbd></td><td>Open a problem — creates the file in your synced project folder, else <code>~/cpos</code></td></tr>
+            <tr><td><kbd>v</kbd></td><td>Open the complete captured statement inside the TUI</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Run against samples</td></tr>
+            <tr><td><kbd>s</kbd></td><td>Submit (queues for the browser companion)</td></tr>
+            <tr><td><kbd>b</kbd></td><td>Open the problem in your browser</td></tr>
+            <tr><td><kbd>U</kbd></td><td>Open by URL</td></tr>
+            <tr><td><kbd>/</kbd> · <kbd>f</kbd> · <kbd>p</kbd></td><td>Search · filter by rating or tags · switch platform</td></tr>
+            <tr><td><kbd>Tab</kbd></td><td>Cycle Dashboard, Problems, Contests, Analytics, Practice, Config</td></tr>
+            <tr><td><kbd>r</kbd></td><td>Sync with Codeforces and CSES</td></tr>
+          </table>
+        </div>
+
+        <h4>On the Practice tab</h4>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Key</th><th>What it does</th></tr>
+            <tr><td><kbd>m</kbd> / <kbd>M</kbd></td><td>Cycle the query mode forward / back (auto, weakness, push, refresh, upsolve, explore, plan)</td></tr>
+            <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Step the goal through CF rank milestones (Pupil → … → Legendary GM)</td></tr>
+            <tr><td><kbd>t</kbd></td><td>Type an exact goal rating (900–3500)</td></tr>
+            <tr><td><kbd>f</kbd></td><td>Filter recommendations by comma-separated tags</td></tr>
+            <tr><td><kbd>y</kbd></td><td>Cycle the contest-freshness floor (off → last 2 years → last 4 years)</td></tr>
+            <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Move through recommendations</td></tr>
+            <tr><td><kbd>Enter</kbd> / <kbd>o</kbd></td><td>Start the selected problem in the normal solve flow</td></tr>
+          </table>
+        </div>
+
+        <h3>Statement view</h3>
+        <p>
+          Press <kbd>v</kbd> on the Problems tab for the full in-TUI problem view: title,
+          limits, sections, lists, code, terminal-rendered LaTeX, and captured diagrams, with
+          sample I/O inserted exactly where the VS Code Statement tab shows them. Samples use
+          linked Codeforces block shading when available and switch between side-by-side and
+          stacked layouts with terminal width. Kitty, Sixel, and iTerm2 graphics are detected
+          automatically; other terminals get a colored Unicode half-block rendering. From the
+          statement, <kbd>T</kbd> runs the samples and <kbd>b</kbd> opens the original page.
+        </p>
+
+        <h3>Using your own editor</h3>
+        <p>
+          Set <code>editor</code> in <code>config.toml</code> to commands like
+          <code>nvim {file}</code>, <code>hx {file}</code>, or <code>emacs -nw {file}</code>.
+          CPOS suspends the full-screen TUI while the editor runs and restores the dashboard
+          when it exits — no flicker, no corrupted screen.
+        </p>
+
+        <h3>Sync</h3>
+        <p>
+          A background task fetches Codeforces API data — problems, submissions, rating,
+          contests — into a local SQLite cache; analytics and recommendations read from that
+          cache. Press <kbd>r</kbd> to refresh. CSES progress arrives from the browser
+          companion, or from a configured <code>cses_session</code> cookie.
+        </p>
+      </section>
+
+      <!-- ───────────────────────── VS Code ───────────────────────── -->
+      <section id="vscode">
+        <h2>VS Code extension<a class="anchor" href="#vscode">#</a></h2>
+        <p>
+          Write code in the editor; the CPOS panel handles everything around it.
+        </p>
+        <ul>
+          <li><strong>Tests / Statement / Solution tabs</strong> — samples, the captured statement rendered natively with MathJax, and a Solution tab with video solutions (clickable YouTube thumbnails) plus one-click editorial and search links</li>
+          <li><strong>Run All</strong> — compile and test every sample locally, with per-test output diffs</li>
+          <li><strong>Submit</strong> — queue the solution for the browser companion; if the companion isn't ready, CPOS offers an <em>Open submit page</em> fallback</li>
+          <li><strong>Test cases</strong> — edit samples freely; multi-case inputs show linked input/output blocks when captured from Codeforces, and boxes auto-size to their content</li>
+          <li><strong>Visualize</strong> — open the <a href="#visualizer">sample visualizer</a> for the active problem via <code>CPOS: Visualize Samples</code></li>
+          <li><strong>Settings gear</strong> — configure the default language and shared per-language templates used by VS Code, the terminal app, and the browser editor alike</li>
+          <li><strong>Header links</strong> — Sponsor, Theme, Discord, and GitHub stay reachable at any sidebar width, collapsing to icons by priority as it narrows</li>
+        </ul>
+        <div class="note">
+          <strong>Anti-cheat gate.</strong> The Solution tab hides itself automatically while
+          a Codeforces contest is still running (any non-finished phase); it reappears once
+          the contest ends. CSES and finished contests are unaffected.
+        </div>
+
+        <h3>Settings</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+            <tr><td><code>cpos.saveLocation</code></td><td><code>workspaceFolder</code></td><td>Save solutions in your open folder (or <code>fixed</code>)</td></tr>
+            <tr><td><code>cpos.fixedDir</code></td><td><code>~/cpos</code></td><td>Folder used when save location is <code>fixed</code></td></tr>
+            <tr><td><code>cpos.subfolderPerPlatform</code></td><td><code>false</code></td><td>Group solutions into <code>codeforces/</code>, <code>cses/</code>, <code>atcoder/</code> subfolders</td></tr>
+            <tr><td><code>cpos.defaultLanguage</code></td><td><code>cpp</code></td><td>Language for new solution files</td></tr>
+            <tr><td><code>cpos.templateFile</code></td><td>—</td><td>Legacy per-file template path (shared templates are preferred)</td></tr>
+            <tr><td><code>cpos.runTimeoutMs</code></td><td><code>5000</code></td><td>Per-test timeout in milliseconds. On timeout the program and every process it started are stopped.</td></tr>
+            <tr><td><code>cpos.compileCommands</code></td><td>—</td><td>Override compile/run commands (<code>{source}</code>, <code>{output}</code>, <code>{dir}</code>, <code>{classname}</code> placeholders)</td></tr>
+            <tr><td><code>cpos.capturePort</code></td><td><code>27122</code></td><td>Port for the local capture server</td></tr>
+            <tr><td><code>cpos.autoStartCaptureServer</code></td><td><code>true</code></td><td>Start the capture server when VS Code opens</td></tr>
+            <tr><td><code>cpos.openOnCapture</code></td><td><code>true</code></td><td>Open the solution file when a capture arrives</td></tr>
+            <tr><td><code>cpos.saveSamplesNextToSolution</code></td><td><code>false</code></td><td>Write a <code>&lt;solution&gt;.samples.json</code> beside each solution</td></tr>
+            <tr><td><code>cpos.showVisualizeButton</code></td><td><code>false</code></td><td>Show the Visualize button in the panel (the command always works)</td></tr>
+          </table>
+        </div>
+        <p>
+          Command Palette: <code>CPOS: Run Samples</code>, <code>CPOS: Submit Active File</code>,
+          <code>CPOS: Open Problem</code>, <code>CPOS: Visualize Samples</code>, and
+          <code>CPOS: Start/Stop Capture Server</code>; Run and Submit also appear as
+          editor-title buttons.
+        </p>
+
+        <h3>Panel themes</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Theme</th><th>Look</th></tr>
+            <tr><td><code>CPOS</code></td><td>Signature purple — the default</td></tr>
+            <tr><td><code>Midnight</code></td><td>Calm slate-blue</td></tr>
+            <tr><td><code>Amber</code></td><td>Warm terminal / sepia</td></tr>
+            <tr><td><code>Paper</code></td><td>High-contrast grayscale, minimal color</td></tr>
+            <tr><td><code>Native</code></td><td>Inherits your active VS Code color theme</td></tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Companion ───────────────────────── -->
+      <section id="companion">
+        <h2>Browser companion<a class="anchor" href="#companion">#</a></h2>
+        <p>
+          The core is capture and submit for Codeforces, CSES, and AtCoder. On top of that
+          sits an optional layer of practice and on-page tooling for Codeforces and CSES —
+          everything read-only (public CF API + localhost), and <strong>every feature toggles
+          individually from the popup</strong>. The popup itself has three tabs:
+          <em>Settings</em> (feature switches, appearance with theme swatches and a custom
+          accent color picker, shared code templates), <em>Recommend</em>, and <em>Compete</em>.
+        </p>
+
+        <h3>In-browser editor</h3>
+        <p>
+          A CodeMirror editor on problem pages: run against the samples with per-test diffs
+          and custom stdin, current-line highlight, bracket matching, find &amp; replace, a
+          zen layout, and multiple color schemes. Run (<kbd>Ctrl/⌘</kbd>+<kbd>Enter</kbd>)
+          toggles to Stop for cancellable runs; results land in a resizable console with a
+          pass-ratio meter, per-test cards, jump-to-first-failure, and a copyable summary.
+          Submit is <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. <em>Running</em>
+          compiles locally, so it needs CPOS on <code>127.0.0.1</code> (the VS Code extension
+          or the terminal app) — editing works on its own.
+        </p>
+
+        <h3>Recommend tab</h3>
+        <p>
+          The popup's Recommend tab is a front-end for the <a href="#practice-engine">central
+          practice engine</a>: pick one of the seven modes, autocomplete tags, set a rating
+          range, freshness floor, and count, and get tier-colored recommendations with
+          contest year, tags, and the engine's reasons — plus your level, goal, readiness,
+          and weak-tag chips. It requires the terminal app running (only the TUI holds the
+          submission cache).
+        </p>
+
+        <h3>Compete — 1v1 races</h3>
+        <p>
+          Challenge a friend by Codeforces handle or publish an <strong>open race</strong>
+          others can discover and accept within a chosen rating range. Pick a specific
+          problem or a rating, set a time limit, and CPOS referees from public submissions —
+          the first Accepted after the start wins. In-page cards let you accept or decline a
+          challenge right on Codeforces, and the on-problem sword icon shows a live race
+          state. Delivery uses public <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy.sh</a>
+          topics derived from CF handles; messages carry only race metadata — never code,
+          cookies, or passwords. VS Code mirrors races, results, and matching preferences
+          over the localhost <code>/challenges</code> endpoint, so you can manage races from
+          either side.
+        </p>
+
+        <h3>Practice tools</h3>
+        <ul>
+          <li><strong>Profile analytics</strong> — activity heatmap, streaks, solved-by-rating and by-index histograms, top tags, verdict &amp; language donuts, a when-you-code punch-card (hour × weekday), tag-strength radar, difficulty trend, solved-per-month, and insight facts like first-attempt accept rate and peak coding hour</li>
+          <li><strong>Profile compare</strong> — side-by-side stats with a rating-history overlay for any handles</li>
+          <li><strong>Daily problem &amp; streak</strong> — a deterministic problem of the day, tuned to your rating automatically or pinned to an exact rating from the popup</li>
+          <li><strong>Favorites &amp; problem timer</strong> — star problems for the popup; a draggable per-problem stopwatch that persists</li>
+          <li><strong>Shared templates</strong> — a per-language templates card (upload / reset / save &amp; sync); edits made while CPOS is offline queue up and sync when a runner reconnects</li>
+        </ul>
+
+        <h3>On the page</h3>
+        <ul>
+          <li><strong>Rating predictions</strong> on contest standings and <strong>contest reminders</strong> with a configurable lead time</li>
+          <li><strong>Problem tools</strong> — rating badge, tag-hider / training mode, one-click sample copy, and similar-problem links</li>
+          <li><strong>Problem focus</strong> — an always-available toggle on Codeforces problem pages that hides the right rail and widens the statement for split-screen solving</li>
+          <li><strong>Problemset &amp; standings tools</strong> — solve-status row coloring, hide-solved, per-problem submission counts, language colorizing, friends-only filter</li>
+          <li><strong>Pen &amp; marker</strong> — freehand annotation and statement highlighting, saved per problem page and anchored to the content as it scrolls</li>
+          <li><strong>Appearance</strong> — syntax highlighting in statements, site themes, and a flat "Modernize" restyle that composes with them</li>
+        </ul>
+      </section>
+
+      <!-- ───────────────────────── Sample visualizer ───────────────────────── -->
+      <section id="visualizer">
+        <h2>Sample visualizer<a class="anchor" href="#visualizer">#</a></h2>
+        <p>
+          CPOS can look at a raw sample input and <strong>draw what it is</strong>. It
+          auto-detects the structure — graphs and trees (force and tidy layouts, edge
+          weights, re-rooting, colored node values, marked vertices), parent arrays, grids
+          and mazes, value-heatmap matrices, arrays, permutations with cycle arcs, intervals,
+          2D point sets, strings (bracket sequences get matched-pair arcs and nesting-depth
+          colors), multi-string inputs, and functional graphs — and renders it interactively
+          with pan, zoom, and drag.
+        </p>
+        <ul>
+          <li><strong>In the browser</strong> — a <code>◈ VIZ</code> slide-in panel on Codeforces, CSES, and AtCoder problem pages; toggle it with the "Sample visualizer" switch in the popup</li>
+          <li><strong>In VS Code</strong> — the <code>CPOS: Visualize Samples</code> command opens a visualizer tab for the active solution's samples; an optional panel button is gated behind <code>cpos.showVisualizeButton</code></li>
+          <li><strong>Controls</strong> — per-testcase selector for multi-case inputs, input vs expected-output views, manual type and indexing overrides, live-editable input, and SVG / Graphviz DOT export</li>
+        </ul>
+
+        <h3>Execution trace player</h3>
+        <p>
+          The visualizer can also run <strong>your own code</strong> on the shown sample
+          through the local CPOS runner and animate the execution on the drawing — zero
+          setup. Python runs under a line tracer that narrates variable, list, and matrix
+          changes; C++ sources are instrumented for array/matrix/scalar assignments and
+          loop-variable tracking before compiling (with a silent fallback to your original
+          source if instrumentation fails). You get a live variables panel, an execution
+          cursor, index pointers under the cells and nodes your variables reference, and
+          keyboard scrubbing (arrows to step, space to play, <kbd>r</kbd> to run). For full
+          control, optional <code>#cpos visit u</code> / <code>#cpos set i v</code> /
+          <code>#cpos cell r c v</code> / <code>#cpos edge u v</code> stderr macros drive
+          the animation manually. A freehand marker (three ink colors) survives pan/zoom
+          and is included in SVG exports.
+        </p>
+        <div class="note">
+          <strong>Where it runs:</strong> the browser visualizer traces the in-browser
+          editor's code; the VS Code visualizer traces your active solution file. Both need
+          a local runner (the VS Code extension or terminal app) since browsers can't
+          compile C++.
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Practice engine ───────────────────────── -->
+      <section id="practice-engine">
+        <h2>Practice engine<a class="anchor" href="#practice-engine">#</a></h2>
+        <p>
+          The central practice engine (<code>src/engine/practice.rs</code>) turns your full
+          submission history into a per-tag skill model, then scores every unsolved problem
+          against it. One engine drives three surfaces: the TUI's <strong>Practice tab</strong>,
+          the browser popup's <strong>Recommend tab</strong>, and the
+          <code>GET /recommend</code> localhost API. Every recommendation carries
+          human-readable reasons — e.g. <em>"weak topic trees: your skill ≈1000 vs level
+          1300 · 2024 contest"</em> — so you always know why a problem was picked.
+        </p>
+
+        <div class="diagram">
+          <svg viewBox="0 0 720 128" role="img" aria-label="Practice engine pipeline: submission history feeds a per-tag skill model, candidates are filtered, scored per mode, diversified, and returned with reasons.">
+            <defs>
+              <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L10 5L0 10z" fill="#c4b5fd"/>
+              </marker>
+            </defs>
+            <rect x="8" y="34" width="122" height="52" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="69" y="56" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Submission</text>
+            <text x="69" y="72" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">history</text>
+            <rect x="158" y="34" width="122" height="52" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="219" y="56" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Per-tag</text>
+            <text x="219" y="72" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">skill model</text>
+            <rect x="308" y="34" width="122" height="52" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="369" y="56" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Candidate</text>
+            <text x="369" y="72" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">filters</text>
+            <rect x="458" y="34" width="122" height="52" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="519" y="56" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Per-mode</text>
+            <text x="519" y="72" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">scoring</text>
+            <rect x="608" y="34" width="104" height="52" rx="2" fill="#151a20" stroke="#38424c"/>
+            <text x="660" y="56" text-anchor="middle" fill="#f4f7f8" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Diversify</text>
+            <text x="660" y="72" text-anchor="middle" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-size="9">+ reasons</text>
+            <line x1="130" y1="60" x2="156" y2="60" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr3)"/>
+            <line x1="280" y1="60" x2="306" y2="60" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr3)"/>
+            <line x1="430" y1="60" x2="456" y2="60" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr3)"/>
+            <line x1="580" y1="60" x2="606" y2="60" stroke="#c4b5fd" stroke-width="1.3" marker-end="url(#arr3)"/>
+            <text x="69" y="104" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="8.5">every AC + attempt</text>
+            <text x="219" y="104" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="8.5">decay · clean · P75</text>
+            <text x="369" y="104" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="8.5">band · tags · year</text>
+            <text x="519" y="104" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="8.5">7 modes</text>
+            <text x="660" y="104" text-anchor="middle" fill="#727d87" font-family="JetBrains Mono, monospace" font-size="8.5">tag/rating caps</text>
+          </svg>
+        </div>
+
+        <h3>The skill model</h3>
+        <p>
+          Every accepted problem contributes a <code>(rating, weight)</code> sample to each
+          of its tags. The weight rewards recent, clean solves:
+        </p>
+        <div class="codeblock">
+          <pre><code>weight = decay × clean
+decay  = 0.5 ^ (days_since_solve / 240)     <span class="cmt"># 240-day half-life, floored at 0.05</span>
+clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77, 4 WA ≈ ×0.45</span></code></pre>
+        </div>
+        <p>
+          A tag's <strong>skill</strong> is the weighted <strong>75th percentile</strong> of
+          those sample ratings, and your overall <strong>level</strong> is the same percentile
+          across everything you've solved, floored by your official CF rating (whichever is
+          higher; 1200 if there's no data). Tags you have <em>attempted but never solved</em>
+          are tracked as explicit weaknesses at <code>level − 300</code>. A tag is flagged
+          <strong>weak</strong> when it's unsolved, its skill trails your level by more than
+          150, or the evidence is thin despite failed attempts.
+        </p>
+
+        <h3>Candidate filters</h3>
+        <p>
+          Only <strong>unsolved, rated</strong> problems survive. Optional tag
+          include/exclude lists and a hard contest-year floor apply next. Without an explicit
+          rating range, the band runs from a mode-dependent floor (level −200 for most modes,
+          −250 for refresh, −400 for explore, none for upsolve) up to <strong>level +700</strong>.
+          Contest years missing from the cache are estimated by regression over known contest
+          ids, so the freshness filter works across the whole problemset.
+        </p>
+
+        <h3>Scoring signals</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Signal</th><th>How it's computed</th></tr>
+            <tr><td><strong>Learning-zone fit</strong></td><td>Gaussian on the gap between the problem's rating and the skill of its <em>weakest relevant tag</em> — each mode sets its own target gap and width (e.g. auto aims +200, push +350, explore −50)</td></tr>
+            <tr><td><strong>Weak-topic value</strong></td><td>How far the tag lags your level (scaled over 300 points) blended with how thin your evidence is; untouched core topics score maximum</td></tr>
+            <tr><td><strong>Contest freshness</strong></td><td><code>0.5^(age_years / 3)</code> — a 3-year half-life, so recent problemsets beat decade-old classics</td></tr>
+            <tr><td><strong>Popularity</strong></td><td>Log-scaled solve count, dampened below 200 solvers — well-tested problems are usually better written</td></tr>
+            <tr><td><strong>Spaced repetition</strong></td><td>Tags you own but haven't touched ramp up over 120 days of inactivity (refresh mode)</td></tr>
+            <tr><td><strong>Unfinished attempts</strong></td><td>Problems you tried but never got accepted decay on a 180-day half-life (upsolve mode)</td></tr>
+          </table>
+        </div>
+        <p>
+          The top scorers are then <strong>diversified</strong>: at most
+          <code>max(count/4, 2)</code> picks may share a primary tag or a 100-point rating
+          band, so the list is never fifteen identical DP problems. With no history at all
+          (cold start), scoring biases toward popular problems near rating 1200 until your
+          submissions fill the model in.
+        </p>
+
+        <h3>Seven query modes</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Mode</th><th>What it surfaces</th></tr>
+            <tr><td><code>auto</code></td><td>Balanced mix: learning zone, weak topics, fresh problems</td></tr>
+            <tr><td><code>weakness</code></td><td>Your lagging tags, targeted just above their skill</td></tr>
+            <tr><td><code>push</code></td><td>Stretch problems ~350 above your strongest, well-practiced tags</td></tr>
+            <tr><td><code>refresh</code></td><td>Rusty topics — solid tags with no recent activity</td></tr>
+            <tr><td><code>upsolve</code></td><td>Problems you attempted but never got accepted</td></tr>
+            <tr><td><code>explore</code></td><td>Core topics you've never touched, at entry-level ratings</td></tr>
+            <tr><td><code>plan</code></td><td>The goal-driven curriculum (below), in step order</td></tr>
+          </table>
+        </div>
+
+        <h3>Goal plans (plan mode)</h3>
+        <p>
+          Set a goal — CF rank milestones or an exact rating (900–3500) — and the engine
+          builds a curriculum against a 33-topic map of which tags start to matter at which
+          rating (implementation at 900 … flows at 2300):
+        </p>
+        <ul>
+          <li><strong>Readiness %</strong> — every in-scope topic is scored <em>Ready</em> (1.0), <em>Developing</em> (0.6), <em>Gap</em> (0.25), or <em>Untouched</em> (0.0), weighted by how relevant it is to the goal rating, and averaged. Labels come from solves at level: 3+ at-level solves → Ready, 1–2 → Developing, none at level → Gap, none ever → Untouched.</li>
+          <li><strong>Rating rungs</strong> — unsolved problems on 100-point rungs from your level to the goal (at most the 5 rungs nearest it), staged <em>Base → Build → Push → Target</em>, weak and uncovered topics front-loaded, max two problems per topic per rung.</li>
+          <li><strong>Start anywhere</strong> — press <kbd>Enter</kbd> on a step in the TUI to jump into the normal solve flow.</li>
+        </ul>
+        <div class="note">
+          <strong>Level vs CF rating.</strong> The solve-derived level only chooses problem
+          difficulty; it never substitutes for your official rating. Only the synced CF
+          rating measures the gap to a goal or marks it reached. Plans are Codeforces-only,
+          since CSES tasks don't carry ratings.
+        </div>
+
+        <h3>Using the engine</h3>
+        <p>
+          <strong>TUI</strong> — the Practice tab (keys above). <strong>Browser</strong> —
+          the popup's Recommend tab queries the same engine with mode, tag autocomplete,
+          rating range, freshness, and count; it needs the terminal app running, since only
+          the TUI holds the submission cache. <strong>API</strong> — query it yourself:
+        </p>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>shell</span><button class="copy-btn" data-copy="curl 'http://127.0.0.1:27121/recommend?mode=weakness&count=10'">Copy</button></div>
+          <pre><code>curl 'http://127.0.0.1:27121/recommend?mode=weakness&amp;count=10'</code></pre>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Parameter</th><th>Values</th></tr>
+            <tr><td><code>mode</code></td><td><code>auto</code> · <code>weakness</code> · <code>push</code> · <code>refresh</code> · <code>upsolve</code> · <code>explore</code> · <code>plan</code></td></tr>
+            <tr><td><code>tags</code> / <code>exclude</code></td><td>Comma-separated CF tags to require / exclude</td></tr>
+            <tr><td><code>min</code> / <code>max</code></td><td>Explicit rating band</td></tr>
+            <tr><td><code>year</code></td><td>Contest-year floor (hard filter)</td></tr>
+            <tr><td><code>count</code></td><td>1–100, default 30</td></tr>
+            <tr><td><code>goal</code></td><td>Target rating, 900–3500</td></tr>
+          </table>
+        </div>
+        <p>
+          The response contains a summary (level, official rating, goal, readiness %, weak
+          and strong tags) and the scored recommendations, each with its reasons and contest
+          year.
+        </p>
+      </section>
+
+      <!-- ───────────────────────── Architecture ───────────────────────── -->
+      <section id="architecture">
+        <h2>Architecture &amp; protocol<a class="anchor" href="#architecture">#</a></h2>
+        <p>
+          Both CPOS applications expose a small HTTP API bound to the loopback interface.
+          The companion polls both ports; cross-origin headers are permissive because traffic
+          never leaves the machine.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Port</th><th>Owner</th><th>Implementation</th></tr>
+            <tr><td><code>27121</code></td><td>Terminal TUI</td><td><code>src/engine/capture.rs</code></td></tr>
+            <tr><td><code>27122</code></td><td>VS Code extension</td><td><code>extensions/vscode/src/extension.ts</code></td></tr>
+          </table>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Method</th><th>Path</th><th>Purpose</th></tr>
+            <tr><td><code>POST</code></td><td><code>/capture/problem</code></td><td>Problem metadata, sample tests, optional <code>solution_path</code> from VS Code</td></tr>
+            <tr><td><code>POST</code></td><td><code>/capture/cses-progress</code></td><td>CSES solved and attempted task identifiers</td></tr>
+            <tr><td><code>GET</code></td><td><code>/pending-submit</code></td><td>Browser polls for a queued submission</td></tr>
+            <tr><td><code>POST</code></td><td><code>/pending-submit/consumed</code></td><td>Clear the queue after autofill completes</td></tr>
+            <tr><td><code>GET/POST</code></td><td><code>/config</code></td><td>Read or save the default language and shared per-language templates</td></tr>
+            <tr><td><code>GET/POST</code></td><td><code>/challenges</code></td><td>VS Code-only mirror for Compete races and matching preferences</td></tr>
+            <tr><td><code>POST</code></td><td><code>/run</code></td><td>VS Code-only: compile and run supplied code against supplied samples (powers the in-browser editor's Run and the trace player)</td></tr>
+            <tr><td><code>GET</code></td><td><code>/recommend</code></td><td>Central practice engine (TUI only): query → scored, reasoned recommendations</td></tr>
+            <tr><td><code>GET</code></td><td><code>/health</code></td><td>Liveness check</td></tr>
+          </table>
+        </div>
+
+        <h3>Where files live</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Location</th><th>Contents</th></tr>
+            <tr><td>Your open folder (VS Code)</td><td>Solution sources, e.g. <code>1982C.cpp</code></td></tr>
+            <tr><td><code>~/cpos/</code> or <code>workspace_dir</code></td><td>Default terminal workspace (<code>codeforces/</code>, <code>cses/</code>, templates)</td></tr>
+            <tr><td>Config dir (see <a href="#configuration">Configuration</a>)</td><td>Shared config and per-language templates</td></tr>
+            <tr><td>Platform data dir</td><td>SQLite cache and CSES progress</td></tr>
+            <tr><td><code>~/.cpos-vscode/</code></td><td>VS Code sample cache, problem metadata, compile artifacts</td></tr>
+          </table>
+        </div>
+        <h3>The interactive architecture graph</h3>
+        <p>
+          For the full picture, open the
+          <a href="/architecture">interactive architecture graph</a> — a navigable knowledge
+          graph of the entire codebase: <strong>4,484 nodes and 11,100 edges across 174
+          detected communities</strong>, covering a 206-file corpus at 100% extraction.
+          Communities map onto the real subsystems (TUI event loop, capture server, SQLite
+          cache layer, the recommender engine, the popup hub, the self-update engine, …),
+          each node links to its source file, and search works across everything. It's
+          generated from the code by <code>tools/build_graph.py</code> and served as one
+          compact data file, so it stays in sync with the repository and adds no runtime
+          dependency.
+        </p>
+      </section>
+
+      <!-- ───────────────────────── Configuration ───────────────────────── -->
+      <section id="configuration">
+        <h2>Configuration<a class="anchor" href="#configuration">#</a></h2>
+        <h3>Terminal app — <code>config.toml</code></h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>OS</th><th>Path</th></tr>
+            <tr><td>macOS</td><td><code>~/Library/Application Support/cpos/config.toml</code></td></tr>
+            <tr><td>Linux</td><td><code>~/.config/cpos/config.toml</code></td></tr>
+            <tr><td>Windows</td><td><code>%APPDATA%\cpos\config.toml</code></td></tr>
+          </table>
+        </div>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>config.toml</span><button class="copy-btn" data-copy='default_language = "cpp"&#10;theme = "purple"   # purple | cyan | green | amber | mono | plain | light&#10;editor = "code {file}"&#10;&#10;[handles]&#10;codeforces = "your_handle"'>Copy</button></div>
+          <pre><code>default_language = <span class="hl">"cpp"</span>
+theme = <span class="hl">"purple"</span>   <span class="cmt"># purple | cyan | green | amber | mono | plain | light</span>
+editor = <span class="hl">"code {file}"</span>
+
+[handles]
+codeforces = <span class="hl">"your_handle"</span></code></pre>
+        </div>
+        <p>
+          <code>plain</code> is a neutral grayscale theme for low-color terminals;
+          <code>mono</code> is the single-accent minimal one; <code>light</code> suits light
+          terminal setups. Set <code>workspace_dir</code> to change where the TUI creates
+          solution files, and <code>cses_session</code> to sync CSES progress server-side.
+        </p>
+        <p>
+          Shared per-language templates live in the config directory and are served over
+          <code>/config</code> to VS Code and the browser editor — edit them once, they apply
+          everywhere.
+        </p>
+        <div class="note">
+          <strong>macOS C++:</strong> Apple's default <code>g++</code> is Clang and lacks
+          <code>bits/stdc++.h</code>. Run <code>brew install gcc</code> — CPOS auto-detects
+          Homebrew's <code>g++-14</code>/<code>g++-15</code> even when the GUI app's PATH is thin.
+        </div>
+        <h3>Environment</h3>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Variable</th><th>Effect</th></tr>
+            <tr><td><code>CPOS_NO_UPDATE_CHECK=1</code></td><td>Skip the best-effort update check on TUI startup</td></tr>
+            <tr><td><code>CPOS_VERSION=x.y.z</code></td><td>Pin a version for the installer scripts</td></tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- ───────────────────────── Updating ───────────────────────── -->
+      <section id="updating">
+        <h2>Updating<a class="anchor" href="#updating">#</a></h2>
+        <p>
+          On startup the terminal app does a quick, best-effort update check. If it's
+          outdated, CPOS <strong>asks</strong> before updating — never silently. Offline or
+          slow? CPOS just opens normally.
+        </p>
+        <div class="codeblock">
+          <div class="codeblock-head"><span>shell</span><button class="copy-btn" data-copy="cpos update">Copy</button></div>
+          <pre><code>cpos update</code></pre>
+        </div>
+        <ul>
+          <li><strong>Terminal app</strong> — <code>cpos update</code> delegates to Homebrew or Scoop for package installs, and refreshes standalone Unix binaries in place. Config, cache, templates, and problem data are kept.</li>
+          <li><strong>VS Code extension</strong> — updates automatically from the Marketplace.</li>
+          <li><strong>Browser companion</strong> — Chrome/Edge/Brave update from the Web Store automatically. Firefox source installs: pull the latest repo and reload <code>extensions/firefox/manifest.json</code>.</li>
+        </ul>
+      </section>
+
+      <!-- ───────────────────────── Troubleshooting ───────────────────────── -->
+      <section id="troubleshooting">
+        <h2>Troubleshooting<a class="anchor" href="#troubleshooting">#</a></h2>
+        <p>The issues people actually hit, with the fast fix. The full guide with every known case lives in
+          <a href="https://github.com/Soham109/cpos/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener">TROUBLESHOOTING.md</a>.</p>
+
+        <h3>Run All fails with <code>spawn sh ENOENT</code></h3>
+        <p>
+          CPOS couldn't start a shell — this is <em>not</em> a verdict on your solution.
+          Update the VS Code extension to 0.3.21+. On macOS, install a compiler
+          (<code>brew install gcc</code>) and launch VS Code from the terminal
+          (<code>code .</code>) so PATH includes Homebrew. On Windows, install a C++
+          toolchain (e.g. MSYS2's <code>mingw-w64-ucrt-x86_64-gcc</code>) and put it on PATH.
+          <strong>View → Output → CPOS</strong> shows the exact command that ran.
+        </p>
+
+        <h3><code>#include &lt;bits/stdc++.h&gt;</code> not found on macOS</h3>
+        <p>
+          Apple's <code>g++</code> is Clang. <code>brew install gcc</code> — CPOS auto-detects
+          the Homebrew GNU compiler.
+        </p>
+
+        <h3>Submit does nothing</h3>
+        <ol>
+          <li>Companion installed and enabled in Chrome/Edge/Brave (or Firefox source install)?</li>
+          <li>Logged in to the judge <em>in that same browser profile</em>?</li>
+          <li>VS Code extension running (it owns the capture server on <code>27122</code>)?</li>
+          <li>Still stuck — the panel offers an <em>Open submit page</em> fallback on 0.3.30+.</li>
+        </ol>
+
+        <h3>Samples or file not appearing</h3>
+        <ol>
+          <li>Open the folder you want files in <em>before</em> capturing.</li>
+          <li>Only one VS Code window can own port <code>27122</code> — the panel warns if another window is active.</li>
+          <li>Refresh the problem page after installing the extension.</li>
+        </ol>
+
+        <h3>Windows: source build fails with <code>link.exe</code> not found</h3>
+        <p>
+          Only applies to <code>cargo install</code> builds — the prebuilt installers avoid
+          it entirely. Install
+          <a href="https://visualstudio.microsoft.com/visual-cpp-build-tools/" target="_blank" rel="noopener">Visual Studio Build Tools</a>
+          with "Desktop development with C++", or switch Rust to the GNU toolchain with MSYS2.
+        </p>
+
+        <h3>TUI shows garbled text on Windows</h3>
+        <p>
+          Fixed in 0.1.6+ — CPOS switches the console to UTF-8 on startup. Run
+          <code>cpos update</code>.
+        </p>
+      </section>
+
+      <!-- ───────────────────────── Community ───────────────────────── -->
+      <section id="community">
+        <h2>Community<a class="anchor" href="#community">#</a></h2>
+        <p>
+          CPOS is built by one person, in the open, MIT-licensed. The
+          <a href="https://discord.gg/QkdmcRKz" target="_blank" rel="noopener">Discord</a> is the
+          best place for help, workflows, and what's coming next;
+          <a href="https://github.com/Soham109/cpos/issues" target="_blank" rel="noopener">GitHub issues</a>
+          for bugs and feature requests. If CPOS saves you time on every problem,
+          <a href="https://github.com/sponsors/Soham109" target="_blank" rel="noopener">sponsoring</a>
+          funds new judges, contest mode, and ongoing maintenance.
+        </p>
+        <p>
+          Roadmap highlights: AtCoder in the terminal app (capture, submit, and the
+          visualizer already work in the browser and VS Code), CodeChef support, contest
+          mode with per-problem timers, and reading submission verdicts back into CPOS.
+        </p>
+      </section>
+
+      <footer class="doc-foot">
+        <span>© CPOS · MIT licensed · Built with Rust</span>
+        <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Soham109/cpos/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        <a href="https://github.com/Soham109/cpos/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // Sidebar toggle (mobile)
+      var toggle = document.getElementById("nav-toggle");
+      var backdrop = document.getElementById("backdrop");
+      function closeNav() {
+        document.body.classList.remove("nav-open");
+        toggle.setAttribute("aria-expanded", "false");
+      }
+      toggle.addEventListener("click", function () {
+        var open = document.body.classList.toggle("nav-open");
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+      backdrop.addEventListener("click", closeNav);
+      document.querySelectorAll(".side-link").forEach(function (link) {
+        link.addEventListener("click", closeNav);
+      });
+
+      // Copy buttons
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+            btn.textContent = "Copied";
+            btn.classList.add("done");
+            setTimeout(function () {
+              btn.textContent = "Copy";
+              btn.classList.remove("done");
+            }, 1600);
+          });
+        });
+      });
+
+      // Scrollspy
+      var links = Array.prototype.slice.call(document.querySelectorAll(".side-link"));
+      var sections = links
+        .map(function (l) { return document.querySelector(l.getAttribute("href")); })
+        .filter(Boolean);
+      function setActive(id) {
+        links.forEach(function (l) {
+          l.classList.toggle("active", l.getAttribute("href") === "#" + id);
+        });
+      }
+      var observer = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) setActive(e.target.id);
+          });
+        },
+        { rootMargin: "-20% 0px -70% 0px" }
+      );
+      sections.forEach(function (s) { observer.observe(s); });
+      if (sections.length) setActive(sections[0].id);
+    })();
+  </script>
+</body>
+</html>

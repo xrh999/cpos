@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPOS - Competitive Programming Operating System</title>
+  <meta name="description" content="CPOS is a local-first competitive programming toolchain: terminal catalog, VS Code panel, and browser companion for Codeforces, CSES, and AtCoder.">
+  <meta name="theme-color" content="#08090b">
+  <meta property="og:title" content="CPOS - Competitive Programming Operating System">
+  <meta property="og:description" content="Install the TUI, capture samples, create files, run tests, track progress, and submit through your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://img.youtube.com/vi/5HTatBfpK5A/maxresdefault.jpg">
+  <link rel="icon" href="assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Instrument+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    // Dark theme only for now; the light-theme CSS stays for when the toggle returns.
+    document.documentElement.dataset.theme = "dark";
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preload" as="image" href="img/dashboard.webp" type="image/webp">
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h7"/></symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="i-vscode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7 4 12l4.5 5M15.5 7 20 12l-4.5 5M13.5 4.5l-3 15"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/><path d="M10 20h4M12 15v5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="8,5 19,12 8,19"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 7 7 0 1 0 20.5 14.5Z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.42-4.04-1.42-.55-1.38-1.34-1.75-1.34-1.75-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.3.76-1.6-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 15.9l-5.1 2.68.97-5.68-4.12-4.02 5.7-.83L12 2.5z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reddit" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.03 4.87-6.77 4.87-3.74 0-6.77-2.176-6.77-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.25 0-.688-.561-1.249-1.25-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.25 0-.688-.561-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></symbol>
+    <symbol id="i-chrome" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/></symbol>
+    <symbol id="i-firefox" viewBox="0 0 24 24" fill="currentColor"><path d="M8.824 7.287c.008 0 .004 0 0 0zm-2.8-1.4c.006 0 .003 0 0 0zm16.754 2.161c-.505-1.215-1.53-2.528-2.333-2.943.654 1.283 1.033 2.57 1.177 3.53l.002.02c-1.314-3.278-3.544-4.6-5.366-7.477-.091-.147-.184-.292-.273-.446a3.545 3.545 0 01-.13-.24 2.118 2.118 0 01-.172-.46.03.03 0 00-.027-.03.038.038 0 00-.021 0l-.006.001a.037.037 0 00-.01.005L15.624 0c-2.585 1.515-3.657 4.168-3.932 5.856a6.197 6.197 0 00-2.305.587.297.297 0 00-.147.37c.057.162.24.24.396.17a5.622 5.622 0 012.008-.523l.067-.005a5.847 5.847 0 011.957.222l.095.03a5.816 5.816 0 01.616.228c.08.036.16.073.238.112l.107.055a5.835 5.835 0 01.368.211 5.953 5.953 0 012.034 2.104c-.62-.437-1.733-.868-2.803-.681 4.183 2.09 3.06 9.292-2.737 9.02a5.164 5.164 0 01-1.513-.292 4.42 4.42 0 01-.538-.232c-1.42-.735-2.593-2.121-2.74-3.806 0 0 .537-2 3.845-2 .357 0 1.38-.998 1.398-1.287-.005-.095-2.029-.9-2.817-1.677-.422-.416-.622-.616-.8-.767a3.47 3.47 0 00-.301-.227 5.388 5.388 0 01-.032-2.842c-1.195.544-2.124 1.403-2.8 2.163h-.006c-.46-.584-.428-2.51-.402-2.913-.006-.025-.343.176-.389.206-.406.29-.787.616-1.136.974-.397.403-.76.839-1.085 1.303a9.816 9.816 0 00-1.562 3.52c-.003.013-.11.487-.19 1.073-.013.09-.026.181-.037.272a7.8 7.8 0 00-.069.667l-.002.034-.023.387-.001.06C.386 18.795 5.593 24 12.016 24c5.752 0 10.527-4.176 11.463-9.661.02-.149.035-.298.052-.448.232-1.994-.025-4.09-.753-5.844z"/></symbol>
+    <symbol id="i-vscode-brand" viewBox="0 0 24 24" fill="currentColor"><path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.45 9.75 2.1v9.45H0zM10.95 1.95 24 0v11.4H10.95zM0 12.6h9.75v9.45L0 20.55zM10.95 12.6H24V24l-13.05-1.95z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-6.72-4.35-9.33-8.07C1.07 10.62 1.6 7.42 4.1 6.05c1.97-1.08 4.3-.5 5.62 1.16L12 9.5l2.28-2.29c1.32-1.66 3.65-2.24 5.62-1.16 2.5 1.37 3.03 4.57 1.43 6.88C18.72 16.65 12 21 12 21z"/></symbol>
+    <symbol id="i-discord" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.369A19.79 19.79 0 0 0 15.432 3c-.21.375-.45.88-.617 1.28a18.27 18.27 0 0 0-5.487 0A12.6 12.6 0 0 0 8.71 3 19.74 19.74 0 0 0 3.82 4.37C.733 8.95-.105 13.42.314 17.82a19.9 19.9 0 0 0 6.02 3.04c.485-.66.917-1.36 1.29-2.1-.71-.27-1.39-.6-2.03-.99.17-.13.34-.26.5-.4 3.92 1.81 8.16 1.81 12.03 0 .16.14.33.27.5.4-.64.39-1.32.72-2.03.99.37.74.8 1.44 1.29 2.1a19.88 19.88 0 0 0 6.02-3.04c.5-5.1-.84-9.53-3.5-13.45ZM8.02 15.33c-1.18 0-2.15-1.09-2.15-2.42 0-1.34.95-2.42 2.15-2.42 1.2 0 2.17 1.09 2.15 2.42 0 1.33-.95 2.42-2.15 2.42Zm7.96 0c-1.18 0-2.15-1.09-2.15-2.42 0-1.34.95-2.42 2.15-2.42 1.2 0 2.17 1.09 2.15 2.42 0 1.33-.95 2.42-2.15 2.42Z"/></symbol>
+  </svg>
+
+  <header class="top">
+    <a href="#top" class="logo" aria-label="CPOS home">
+      <img src="assets/icon128.png" alt="" width="32" height="32">
+      <span>CPOS</span>
+    </a>
+    <nav class="top-primary" aria-label="Primary">
+      <a href="#product" class="nav-link">Product</a>
+      <a href="#demo" class="nav-link">Demo</a>
+      <a href="/architecture" class="nav-link">Architecture</a>
+      <a href="/docs" class="nav-link">Docs</a>
+    </nav>
+    <nav class="top-actions" aria-label="Actions">
+      <div class="nav-stats" role="group" aria-label="Live stats">
+        <a href="https://github.com/Soham109/cpos/releases/latest" target="_blank" rel="noopener" class="nav-stat" title="Latest TUI release">
+          <svg class="nav-stat-icon" aria-hidden="true"><use href="#i-tag"/></svg>
+          <span data-live-stat="release">v0.3.0</span>
+        </a>
+        <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener" class="nav-stat nav-stat-stars" title="GitHub stars">
+          <svg class="nav-stat-icon nav-stat-star" aria-hidden="true"><use href="#i-star"/></svg>
+          <span data-live-stat="github-stars">26</span>
+        </a>
+        <a href="https://marketplace.visualstudio.com/items?itemName=sohamaggarwal.cpos-vscode" target="_blank" rel="noopener" class="nav-stat" title="VS Code extension installs">
+          <svg class="nav-stat-icon" aria-hidden="true"><use href="#i-download"/></svg>
+          <span data-live-stat="vscode-downloads">—</span>
+        </a>
+        <a href="https://www.reddit.com/r/codeforces/comments/1tvjxub/i_built_a_better_cph/" target="_blank" rel="noopener noreferrer" class="nav-stat nav-stat-reddit" title="Reddit launch thread">
+          <svg class="nav-stat-icon" aria-hidden="true"><use href="#i-reddit"/></svg>
+          <span data-live-stat="reddit-nav">20k+</span>
+        </a>
+      </div>
+      <a href="https://github.com/sponsors/Soham109" target="_blank" rel="noopener" class="nav-link nav-sponsor" title="Sponsor CPOS">
+        <svg aria-hidden="true"><use href="#i-heart"/></svg>
+        Sponsor
+      </a>
+      <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener" class="nav-link nav-github">
+        <svg aria-hidden="true"><use href="#i-github"/></svg>
+        GitHub
+      </a>
+      <a href="#install" class="nav-cta">Install</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Competitive Programming Operating System</p>
+          <h1>CPOS</h1>
+          <p class="hero-lead">
+            One local-first workflow for Codeforces, CSES, and AtCoder: capture samples from
+            your browser, solve inside VS Code, run tests instantly, and use the TUI
+            when you want a fast competitive programming cockpit.
+          </p>
+          <div class="hero-actions">
+            <a href="#install" class="btn btn-primary">
+              <svg aria-hidden="true"><use href="#i-download"/></svg>
+              Install CPOS
+            </a>
+            <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener" class="btn btn-secondary">
+              <svg aria-hidden="true"><use href="#i-github"/></svg>
+              View repo
+            </a>
+          </div>
+        </div>
+
+        <figure class="hero-shot hero-carousel" aria-label="CPOS product previews">
+          <div class="window-bar">
+            <span></span><span></span><span></span>
+            <strong id="hero-shot-title">terminal-dashboard</strong>
+          </div>
+          <div class="hero-slide active" data-title="terminal-dashboard">
+            <picture>
+              <source srcset="img/dashboard.webp" type="image/webp">
+              <img src="img/dashboard.png" width="1800" height="1166" alt="CPOS terminal dashboard showing rating, streak, recommendations, and progress" fetchpriority="high" decoding="async">
+            </picture>
+          </div>
+          <div class="hero-slide" data-title="vscode-panel">
+            <picture>
+              <source srcset="img/vscode-panel-ui.webp" type="image/webp">
+              <img src="img/vscode-panel-ui.png" width="1024" height="570" alt="CPOS VS Code extension running samples beside a solution file" loading="lazy" decoding="async">
+            </picture>
+          </div>
+          <figcaption class="carousel-dots" aria-label="Product preview carousel">
+            <button type="button" class="active" data-hero-slide="0" aria-label="Show terminal dashboard"></button>
+            <button type="button" data-hero-slide="1" aria-label="Show VS Code panel"></button>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="showcase" id="product">
+      <div class="wrap">
+        <div class="section-head section-head-row">
+          <div>
+            <p class="eyebrow">Terminal cockpit</p>
+            <h2>Browse, filter, and plan without opening a problemset tab.</h2>
+          </div>
+          <a href="https://youtu.be/5HTatBfpK5A" target="_blank" rel="noopener noreferrer" class="text-link">Watch demo</a>
+        </div>
+        <nav class="tabs" aria-label="Screens">
+          <button class="tab active" data-screen="dashboard">Dashboard</button>
+          <button class="tab" data-screen="problems">Problems</button>
+          <button class="tab" data-screen="contests">Contests</button>
+          <button class="tab" data-screen="analytics">Analytics</button>
+          <button class="tab" data-screen="practice">Practice</button>
+        </nav>
+        <p class="tab-caption" id="caption">Rating, streak, progress, and what to solve next.</p>
+        <div class="frame" id="frame">
+          <div class="panel active" id="screen-dashboard" data-screen="dashboard"></div>
+          <div class="panel" id="screen-problems" data-screen="problems"></div>
+          <div class="panel" id="screen-contests" data-screen="contests"></div>
+          <div class="panel" id="screen-analytics" data-screen="analytics"></div>
+          <div class="panel" id="screen-practice" data-screen="practice"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="testimonials" aria-label="Community reactions">
+      <div class="wrap testimonial-head">
+        <div>
+          <p class="eyebrow">Social proof</p>
+          <h2>Early reactions from people trying CPOS.</h2>
+        </div>
+        <a class="reddit-proof" href="https://www.reddit.com/r/codeforces/comments/1tvjxub/i_built_a_better_cph/" target="_blank" rel="noopener noreferrer">
+          <strong data-live-stat="reddit-summary">20k+ views · 150+ upvotes</strong>
+          <span>top-trending r/codeforces launch</span>
+        </a>
+      </div>
+      <div class="testimonial-marquee" aria-label="Anonymized comments">
+        <div class="testimonial-track">
+          <article class="testimonial-card">
+            <span>Reddit</span>
+            <p>Looks cool ngl. Will surely try.</p>
+          </article>
+          <article class="testimonial-card">
+            <span>Reddit</span>
+            <p>Amazing build. I was trying to make something like this, and I would contribute if needed.</p>
+          </article>
+          <article class="testimonial-card">
+            <span>Reddit</span>
+            <p>This looks so cool. Please add other CP/DSA platforms as well.</p>
+          </article>
+          <article class="testimonial-card">
+            <span>Group chat</span>
+            <p>It's really cool. I'm going to share it with my friends.</p>
+          </article>
+          <article class="testimonial-card">
+            <span>Discord</span>
+            <p>This is goated. How long did you spend working on it?</p>
+          </article>
+          <article class="testimonial-card">
+            <span>Reddit</span>
+            <p>Ngl this looks great. The idea and workflow are genuinely useful.</p>
+          </article>
+
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Reddit</span>
+            <p>Looks cool ngl. Will surely try.</p>
+          </article>
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Reddit</span>
+            <p>Amazing build. I was trying to make something like this, and I would contribute if needed.</p>
+          </article>
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Reddit</span>
+            <p>This looks so cool. Please add other CP/DSA platforms as well.</p>
+          </article>
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Group chat</span>
+            <p>It's really cool. I'm going to share it with my friends.</p>
+          </article>
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Discord</span>
+            <p>This is goated. How long did you spend working on it?</p>
+          </article>
+          <article class="testimonial-card" aria-hidden="true">
+            <span>Reddit</span>
+            <p>Ngl this looks great. The idea and workflow are genuinely useful.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo-video" id="demo">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Full walkthrough</p>
+          <h2>See the browser, VS Code, and TUI flow working together.</h2>
+          <p>Capture a problem, create the file, run samples, and submit from the local CPOS stack.</p>
+        </div>
+        <div class="video-frame">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/5HTatBfpK5A?rel=0"
+            title="CPOS full demo"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+            loading="lazy"
+          ></iframe>
+        </div>
+      </div>
+    </section>
+
+    <section class="ecosystem">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Local toolchain</p>
+          <h2>Three pieces, one workspace.</h2>
+          <p>CPOS keeps code, samples, config, and progress on your machine. The apps talk only over localhost.</p>
+        </div>
+
+        <div class="component-grid">
+          <article class="component-card">
+            <svg><use href="#i-terminal"/></svg>
+            <span class="eco-tag">Terminal</span>
+            <h3>Command center</h3>
+            <p>Dashboard, problem browser, full statements with math and diagrams, sample tests, contests, analytics, and recommendations in a keyboard-first TUI.</p>
+          </article>
+          <article class="component-card">
+            <svg><use href="#i-browser"/></svg>
+            <span class="eco-tag">Browser</span>
+            <h3>Capture, submit, and more</h3>
+            <p>Reads public samples from Codeforces, CSES, and AtCoder, then autofills the judge submit page in your logged-in browser. Opt into profile analytics, an in-browser editor, rating predictions, contest reminders, practice tools, pen &amp; marker annotation, and site themes — each toggled from the popup.</p>
+          </article>
+          <article class="component-card">
+            <svg><use href="#i-vscode-brand"/></svg>
+            <span class="eco-tag">VS Code</span>
+            <h3>Editor panel</h3>
+            <p>Run samples, inspect output, submit, and keep the active workspace synced with the terminal app.</p>
+          </article>
+        </div>
+
+        <article class="split-feature">
+          <figure class="eco-shot">
+            <picture>
+              <source srcset="img/vscode-panel-ui.webp" type="image/webp">
+              <img src="img/vscode-panel-ui.png" width="1024" height="570" alt="CPOS VS Code extension panel with test cases and run controls" loading="lazy" decoding="async">
+            </picture>
+          </figure>
+          <div class="split-copy">
+            <span class="eco-tag">Editor workflow</span>
+            <h3>Code where you already work.</h3>
+            <p>The TUI helps you pick the problem. VS Code handles tight edit-test loops. The browser companion handles capture and submit, without CPOS touching your judge credentials.</p>
+            <div class="shortcut-bar" aria-label="Keyboard shortcuts">
+              <span><kbd>/</kbd> search</span>
+              <span><kbd>f</kbd> filter</span>
+              <span><kbd>o</kbd> open</span>
+              <span><kbd>v</kbd> statement</span>
+              <span><kbd>T</kbd> test</span>
+              <span><kbd>s</kbd> submit</span>
+              <span><kbd>r</kbd> sync</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="split-feature reverse">
+          <figure class="eco-shot">
+            <picture>
+              <source srcset="img/vscode-statement.webp" type="image/webp">
+              <img src="img/vscode-statement.png" width="1280" height="778" alt="CPOS VS Code extension rendering a Codeforces problem statement in a native Statement tab next to the editor" loading="lazy" decoding="async">
+            </picture>
+          </figure>
+          <div class="split-copy">
+            <span class="eco-tag">Statement, in-editor or terminal</span>
+            <h3>Read the problem where you solve it.</h3>
+            <p>The companion captures the full statement — limits, samples, math, and diagrams. VS Code renders it in a native Statement tab, while the TUI opens the same captured problem with <kbd>v</kbd>, responsive sample panels, terminal-native LaTeX, and Kitty/Sixel/iTerm2 graphics with a Unicode fallback.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="showcase" id="companion">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Browser companion</p>
+          <h2>See the companion in action.</h2>
+          <p>Capture and submit on Codeforces, CSES, and AtCoder, plus a practice and on-page tooling layer over Codeforces &amp; CSES. Local-first, popup-controlled, with a focused Codeforces problem view for split-screen solving.</p>
+        </div>
+        <nav class="tabs" aria-label="Companion features">
+          <button class="tab active" data-cscreen="popup">One hub</button>
+          <button class="tab" data-cscreen="editor">In-browser editor</button>
+          <button class="tab" data-cscreen="analytics">Analytics</button>
+          <button class="tab" data-cscreen="compare">Compare</button>
+          <button class="tab" data-cscreen="modernize">Modernize</button>
+        </nav>
+        <div class="frame" id="companion-frame">
+          <div class="panel active" data-cscreen="popup"><img src="shots/companion-popup.png" width="2560" height="1600" decoding="async" alt="CPOS companion popup — every feature toggles in one place"></div>
+          <div class="panel" data-cscreen="editor"><img src="shots/companion-editor.png" width="2560" height="1600" loading="lazy" decoding="async" alt="In-browser editor — run against samples and submit in place"></div>
+          <div class="panel" data-cscreen="analytics"><img src="shots/companion-analytics.png" width="2560" height="1600" loading="lazy" decoding="async" alt="Profile analytics — heatmap, streaks, solved-by-rating, tags and verdicts"></div>
+          <div class="panel" data-cscreen="compare"><img src="shots/companion-compare.png" width="2560" height="1600" loading="lazy" decoding="async" alt="Profile compare — side-by-side stats with a rating-history overlay"></div>
+          <div class="panel" data-cscreen="modernize"><img src="shots/companion-modernize.png" width="2560" height="1600" loading="lazy" decoding="async" alt="Modernize — a cleaner Codeforces with solve-status row coloring"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="install-block" id="install">
+      <div class="wrap">
+        <div class="section-head section-head-row">
+          <div>
+            <p class="eyebrow">Install</p>
+            <h2>Start the TUI without installing Rust.</h2>
+            <p>Homebrew and Scoop install prebuilt binaries from GitHub Releases. Cargo remains available for contributors and source builds.</p>
+          </div>
+          <a href="https://github.com/Soham109/cpos/blob/main/INSTALL.md" target="_blank" rel="noopener" class="text-link">Install guide</a>
+        </div>
+
+        <div class="install-grid">
+          <article class="install-panel">
+            <div class="install-label">
+              <svg class="install-ico"><use href="#i-apple"/></svg>
+              <div>
+                <strong>macOS / Linux</strong>
+                <span>Homebrew tap, then normal install</span>
+              </div>
+            </div>
+            <div class="copy-row">
+              <code>brew tap Soham109/cpos https://github.com/Soham109/cpos && brew install cpos</code>
+              <button class="btn-copy" data-copy="brew tap Soham109/cpos https://github.com/Soham109/cpos && brew install cpos">Copy</button>
+            </div>
+          </article>
+
+          <article class="install-panel">
+            <div class="install-label">
+              <svg class="install-ico"><use href="#i-windows"/></svg>
+              <div>
+                <strong>Windows</strong>
+                <span>Scoop bucket, then normal install</span>
+              </div>
+            </div>
+            <div class="copy-row">
+              <code>scoop bucket add cpos https://github.com/Soham109/cpos; scoop install cpos</code>
+              <button class="btn-copy" data-copy="scoop bucket add cpos https://github.com/Soham109/cpos; scoop install cpos">Copy</button>
+            </div>
+          </article>
+
+          <article class="install-panel">
+            <div class="install-label">
+              <svg class="install-ico"><use href="#i-browser"/></svg>
+              <div>
+                <strong>Browser companion</strong>
+                <span>Chrome, Edge, Brave; Firefox from source</span>
+              </div>
+            </div>
+            <div class="install-actions">
+              <a class="install-link" href="https://chromewebstore.google.com/detail/gjnbapmjonegeeamdeahcoojgokeogmm" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-chrome"/></svg>Chrome Web Store</a>
+              <a class="install-link install-link-secondary" href="https://github.com/Soham109/cpos/tree/main/extensions/firefox" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-firefox"/></svg>Firefox source</a>
+            </div>
+          </article>
+
+          <article class="install-panel">
+            <div class="install-label">
+              <svg class="install-ico"><use href="#i-vscode-brand"/></svg>
+              <div>
+                <strong>VS Code extension</strong>
+                <span>Panel, samples, and submit controls</span>
+              </div>
+            </div>
+            <a class="install-link" href="https://marketplace.visualstudio.com/items?itemName=sohamaggarwal.cpos-vscode" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-vscode-brand"/></svg>Install from Marketplace</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-grid">
+      <div class="foot-support">
+        <p class="eyebrow">Support the project</p>
+        <h2>Keep CPOS free and local-first.</h2>
+        <p>CPOS is built and maintained by one person, in the open — no accounts, no servers, no tracking. Sponsoring funds new judges, contest mode, and ongoing maintenance.</p>
+        <div class="foot-actions">
+          <a href="https://github.com/sponsors/Soham109" target="_blank" rel="noopener" class="btn btn-sponsor">
+            <svg aria-hidden="true"><use href="#i-heart"/></svg>
+            Become a sponsor
+          </a>
+          <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener" class="btn btn-secondary">
+            <svg aria-hidden="true"><use href="#i-star"/></svg>
+            Star on GitHub
+          </a>
+          <a href="https://discord.gg/QkdmcRKz" target="_blank" rel="noopener" class="btn btn-discord">
+            <svg aria-hidden="true"><use href="#i-discord"/></svg>
+            Join the Discord
+          </a>
+        </div>
+      </div>
+      <div class="foot-nav">
+        <p class="eyebrow">Project</p>
+        <nav class="foot-links" aria-label="Footer">
+          <a href="https://github.com/Soham109/cpos" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/Soham109/cpos/blob/main/INSTALL.md" target="_blank" rel="noopener">Install guide</a>
+          <a href="https://marketplace.visualstudio.com/items?itemName=sohamaggarwal.cpos-vscode" target="_blank" rel="noopener">VS Code extension</a>
+          <a href="https://chromewebstore.google.com/detail/gjnbapmjonegeeamdeahcoojgokeogmm" target="_blank" rel="noopener">Browser companion</a>
+          <a href="https://discord.gg/QkdmcRKz" target="_blank" rel="noopener">Discord community</a>
+          <a href="https://github.com/sponsors/Soham109" target="_blank" rel="noopener">Sponsor</a>
+        </nav>
+      </div>
+    </div>
+    <div class="wrap foot-base">
+      <a href="#top" class="logo foot-logo" aria-label="CPOS home">
+        <img src="assets/icon128.png" alt="" width="24" height="24">
+        <span>CPOS</span>
+      </a>
+      <span class="foot-fine">Local-first · MIT licensed · Built with Rust</span>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

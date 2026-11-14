@@ -1,0 +1,9 @@
+{
+  "buildCommand": "",
+  "outputDirectory": "docs",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/graph.json", "destination": "/architecture/graph.json" }
+  ]
+}

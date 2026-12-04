@@ -78,7 +78,7 @@ pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
         key("L"),
         lbl(" connect CSES  "),
         key("esc"),
-        lbl(" cancel  Practice Goal: blank = auto"),
+        lbl(" cancel  Offset over mode target; ignored by Refresh/Upsolve/Plan"),
     ]));
     frame.render_widget(help, chunks[2]);
 }

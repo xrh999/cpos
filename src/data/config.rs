@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+pub const MAX_PRACTICE_DIFFICULTY_OFFSET: u32 = 700;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub handles: HashMap<String, String>,
@@ -34,6 +36,10 @@ pub struct Config {
     /// user's current rating.
     #[serde(default)]
     pub practice_goal_rating: Option<u32>,
+    /// Extra rating points above the mode's usual target for learning-focused
+    /// Practice recommendations.
+    #[serde(default)]
+    pub practice_difficulty_offset: u32,
 }
 
 fn default_theme() -> String {
@@ -99,6 +105,7 @@ impl Default for Config {
             cses_session: None,
             show_problem_tags: default_show_problem_tags(),
             practice_goal_rating: None,
+            practice_difficulty_offset: 0,
         }
     }
 }
@@ -309,5 +316,30 @@ mod tests {
         let restored: Config = toml::from_str(&serialized).unwrap();
 
         assert_eq!(restored.practice_goal_rating, Some(1750));
+    }
+
+    #[test]
+    fn missing_practice_difficulty_setting_defaults_to_zero() {
+        let serialized = toml::to_string(&Config::default()).unwrap();
+        let previous_config = serialized
+            .lines()
+            .filter(|line| !line.starts_with("practice_difficulty_offset ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let config: Config = toml::from_str(&previous_config).unwrap();
+        assert_eq!(config.practice_difficulty_offset, 0);
+    }
+
+    #[test]
+    fn practice_difficulty_setting_round_trips() {
+        let config = Config {
+            practice_difficulty_offset: 250,
+            ..Config::default()
+        };
+        let serialized = toml::to_string(&config).unwrap();
+        let restored: Config = toml::from_str(&serialized).unwrap();
+
+        assert_eq!(restored.practice_difficulty_offset, 250);
     }
 }

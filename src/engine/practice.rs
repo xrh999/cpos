@@ -113,6 +113,8 @@ pub struct PracticeQuery {
     pub count: usize,
     /// Goal rating; defaults to the next rank milestone above the user.
     pub goal: Option<u32>,
+    /// Extra rating points above the mode's usual target, for learning modes.
+    pub difficulty_offset: u32,
 }
 
 impl Default for PracticeQuery {
@@ -126,6 +128,7 @@ impl Default for PracticeQuery {
             min_year: None,
             count: DEFAULT_COUNT,
             goal: None,
+            difficulty_offset: 0,
         }
     }
 }
@@ -616,6 +619,14 @@ pub fn build_report(
 
     let fresh_idx = FreshnessIndex::build(contests, now);
     let w = weights_for(query.mode);
+    let difficulty_offset = match query.mode {
+        Mode::Auto | Mode::Weakness | Mode::Push | Mode::Explore => {
+            query
+                .difficulty_offset
+                .min(crate::data::config::MAX_PRACTICE_DIFFICULTY_OFFSET)
+        }
+        Mode::Refresh | Mode::Upsolve | Mode::Plan => 0,
+    };
 
     // Anchor skill for a problem: the weakest curriculum tag it carries — the
     // learning opportunity — or the overall level for tag-less/unknown tags.
@@ -687,13 +698,17 @@ pub fn build_report(
                 continue;
             }
         }
-        if query.max_rating.is_none() && rating > level + 700 {
+        if query.max_rating.is_none()
+            && rating > level.saturating_add(700).saturating_add(difficulty_offset)
+        {
             continue;
         }
 
         let (anchor, anchor_tag) = anchor_for(&tags);
         let gap = rating as f64 - anchor as f64;
-        let zone = (-((gap - w.gap_center).powi(2)) / (2.0 * w.gap_sigma.powi(2))).exp();
+        let zone = (-((gap - w.gap_center - difficulty_offset as f64).powi(2))
+            / (2.0 * w.gap_sigma.powi(2)))
+        .exp();
 
         // Learning value: the weakest curriculum tag this problem exercises.
         let mut learn = 0.0_f64;
@@ -936,8 +951,59 @@ mod tests {
         assert_eq!(q.min_year, Some(2023));
         assert_eq!(q.count, 15);
         assert_eq!(q.goal, Some(1600));
+        assert_eq!(q.difficulty_offset, 0);
         let plus = parse_query("tags=two+pointers");
         assert_eq!(plus.tags, vec!["two pointers".to_string()]);
+    }
+
+    #[test]
+    fn challenge_offset_moves_learning_recommendations_harder() {
+        let problems = vec![
+            prob("100A", 1200, &[], 5000),
+            prob("101A", 1400, &[], 5000),
+            prob("102A", 1600, &[], 5000),
+            prob("103A", 1800, &[], 5000),
+        ];
+        let base = PracticeQuery {
+            mode: Mode::Auto,
+            count: 4,
+            ..Default::default()
+        };
+        let harder = PracticeQuery {
+            difficulty_offset: 200,
+            ..base.clone()
+        };
+
+        let regular = build_report(&problems, &[], &[], Some(1200), &base);
+        let challenging = build_report(&problems, &[], &[], Some(1200), &harder);
+
+        assert_eq!(regular.recs[0].problem.rating, Some(1400));
+        assert_eq!(challenging.recs[0].problem.rating, Some(1600));
+    }
+
+    #[test]
+    fn challenge_offset_does_not_change_refresh_recommendations() {
+        let problems = vec![
+            prob("100A", 1200, &[], 5000),
+            prob("101A", 1400, &[], 5000),
+            prob("102A", 1600, &[], 5000),
+        ];
+        let base = PracticeQuery {
+            mode: Mode::Refresh,
+            count: 3,
+            ..Default::default()
+        };
+        let harder = PracticeQuery {
+            difficulty_offset: 500,
+            ..base.clone()
+        };
+
+        let regular = build_report(&problems, &[], &[], Some(1200), &base);
+        let challenging = build_report(&problems, &[], &[], Some(1200), &harder);
+
+        let regular_ids: Vec<_> = regular.recs.iter().map(|rec| &rec.problem.id).collect();
+        let challenging_ids: Vec<_> = challenging.recs.iter().map(|rec| &rec.problem.id).collect();
+        assert_eq!(regular_ids, challenging_ids);
     }
 
     #[test]

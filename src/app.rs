@@ -754,6 +754,7 @@ impl App {
             tags: self.practice_tags.clone(),
             min_year: self.practice_min_year,
             goal: Some(self.target_rating),
+            difficulty_offset: self.config.practice_difficulty_offset,
             ..Default::default()
         };
         let report = practice::build_report(
@@ -1628,6 +1629,10 @@ impl App {
                     .map(|rating| rating.to_string())
                     .unwrap_or_else(|| "auto (rating-based)".to_string()),
             ),
+            (
+                "Challenge Offset",
+                format!("+{} rating points", self.config.practice_difficulty_offset),
+            ),
         ]
     }
 
@@ -1665,6 +1670,8 @@ impl App {
                 && self.config.practice_goal_rating.is_none()
             {
                 String::new()
+            } else if self.config_selected == 8 {
+                self.config.practice_difficulty_offset.to_string()
             } else {
                 val.clone()
             };
@@ -1688,6 +1695,27 @@ impl App {
         } else {
             None
         };
+        let difficulty_offset = if self.config_selected == 8 {
+            match self.config_edit_buf.trim().parse::<u32>() {
+                Ok(offset)
+                    if offset
+                        <= crate::data::config::MAX_PRACTICE_DIFFICULTY_OFFSET =>
+                {
+                    Some(offset)
+                }
+                _ => {
+                    self.status_message =
+                        "Challenge offset must be a rating-point amount from 0 to 700".to_string();
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+
+        if let Some(offset) = difficulty_offset {
+            self.config.practice_difficulty_offset = offset;
+        }
 
         match self.config_selected {
             0 => {
@@ -1746,7 +1774,7 @@ impl App {
 
         self.config_editing = false;
         let saved_cses = self.config_selected == 5;
-        if self.config_selected == 7 {
+        if self.config_selected == 7 || self.config_selected == 8 {
             self.practice_selected = 0;
             self.compute_practice();
         }
@@ -2181,13 +2209,20 @@ mod tests {
     fn practice_goal_is_available_in_settings() {
         let mut app = App::new(Config::default());
         let fields = app.config_fields();
-        let (label, value) = fields.last().expect("practice goal setting");
+        let (label, value) = &fields[7];
         assert_eq!(*label, "Practice Goal");
         assert_eq!(value, "auto (rating-based)");
+        let (label, value) = &fields[8];
+        assert_eq!(*label, "Challenge Offset");
+        assert_eq!(value, "+0 rating points");
 
         app.config_selected = 7;
         app.start_config_edit();
         assert!(app.config_editing);
         assert!(app.config_edit_buf.is_empty());
+
+        app.config_selected = 8;
+        app.start_config_edit();
+        assert_eq!(app.config_edit_buf, "0");
     }
 }

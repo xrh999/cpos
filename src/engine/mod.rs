@@ -1,4 +1,5 @@
 pub mod capture;
+pub mod noi;
 pub mod practice;
 pub mod runner;
 pub mod statement;

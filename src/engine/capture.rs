@@ -174,8 +174,15 @@ fn recommend_response(query_string: &str) -> anyhow::Result<String> {
     use crate::data::models::Platform;
     use crate::engine::practice;
 
-    let mut query = practice::parse_query(query_string);
-    query.difficulty_offset = Config::load()?.practice_difficulty_offset;
+    let config = Config::load()?;
+    let mut query = practice::parse_query_with_defaults(
+        query_string,
+        practice::PracticeQuery {
+            difficulty_offset: config.practice_difficulty_offset,
+            noi_weighted: config.practice_noi_weighted,
+            ..Default::default()
+        },
+    );
     let cache = Cache::open()?;
     let mut problems = cache.get_problems(Platform::Codeforces)?;
     problems.extend(cache.get_problems(Platform::Cses)?);

@@ -57,6 +57,21 @@ pub struct Config {
     /// Whether all included tags or any included tag must match.
     #[serde(default)]
     pub practice_tag_match: PracticeTagMatch,
+    /// Weight Practice recommendations by Singapore NOI / IOI Syllabus topic
+    /// relevance.
+    #[serde(default = "default_practice_noi_weighted")]
+    pub practice_noi_weighted: bool,
+    /// Create a starter solution file when opening/capturing a problem.
+    #[serde(default = "default_auto_create_files")]
+    pub auto_create_files: bool,
+}
+
+fn default_practice_noi_weighted() -> bool {
+    true
+}
+
+fn default_auto_create_files() -> bool {
+    true
 }
 
 fn default_theme() -> String {
@@ -127,25 +142,60 @@ impl Default for Config {
             practice_include_tags: Vec::new(),
             practice_exclude_tags: Vec::new(),
             practice_tag_match: PracticeTagMatch::Or,
+            practice_noi_weighted: default_practice_noi_weighted(),
+            auto_create_files: default_auto_create_files(),
         }
     }
 }
 
 impl Config {
+    /// All CPOS user files (settings, templates, cache, progress) live under
+    /// the standard XDG-style `~/.config/cpos` directory on every platform.
     pub fn config_dir() -> PathBuf {
-        dirs::config_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("cpos")
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(|| dirs::home_dir().map(|home| home.join(".config")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("cpos")
     }
 
     pub fn config_path() -> PathBuf {
         Self::config_dir().join("config.toml")
     }
 
+    /// Runtime data shares the same `~/.config/cpos` directory so all CPOS
+    /// files can be found, backed up, and edited in one place.
     pub fn data_dir() -> PathBuf {
-        dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("cpos")
+        Self::config_dir()
+    }
+
+    /// Move files from the legacy platform config/data directories into
+    /// `~/.config/cpos`, without overwriting files that already exist there.
+    pub fn migrate_legacy_files() {
+        let current = Self::config_dir();
+        let mut legacy = Vec::new();
+        if let Some(dir) = dirs::config_dir() {
+            legacy.push(dir.join("cpos"));
+        }
+        if let Some(dir) = dirs::data_dir() {
+            legacy.push(dir.join("cpos"));
+        }
+        if let Some(home) = dirs::home_dir() {
+            legacy.push(home.join(".cpos-vscode"));
+        }
+        legacy.retain(|dir| dir != &current);
+        legacy.sort();
+        legacy.dedup();
+        if legacy.iter().any(|dir| dir.is_dir()) {
+            let _ = std::fs::create_dir_all(&current);
+            for old in legacy {
+                if old.is_dir() {
+                    merge_move_dir(&old, &current);
+                }
+            }
+        }
     }
 
     pub fn template_path(&self, lang: &str) -> Option<PathBuf> {
@@ -203,6 +253,8 @@ impl Config {
     }
 
     pub fn load() -> Result<Self> {
+        // Legacy migration is invoked once at app startup (see `run_tui`),
+        // keeping library/test calls from touching real user files.
         let path = Self::config_path();
         if path.exists() {
             let contents = std::fs::read_to_string(&path)?;
@@ -279,6 +331,38 @@ impl Config {
     }
 }
 
+/// Merge `src` into `dst`, moving entries that do not exist in `dst` and
+/// leaving conflicting legacy files untouched. Directories are merged
+/// recursively and empty legacy directories are removed.
+fn merge_move_dir(src: &std::path::Path, dst: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(src) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(dst);
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            if !to.exists() {
+                let _ = std::fs::create_dir_all(&to);
+            }
+            if to.is_dir() {
+                merge_move_dir(&from, &to);
+            }
+        } else if !to.exists() && std::fs::rename(&from, &to).is_err() {
+            if let Ok(bytes) = std::fs::read(&from)
+                && std::fs::write(&to, bytes).is_ok()
+            {
+                let _ = std::fs::remove_file(&from);
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(src);
+}
+
 fn template_extension(lang: &str) -> &str {
     match lang {
         "c" => "c",
@@ -337,6 +421,72 @@ mod tests {
         let restored: Config = toml::from_str(&serialized).unwrap();
 
         assert_eq!(restored.practice_goal_rating, Some(1750));
+    }
+
+    #[test]
+    fn missing_noi_weighting_setting_defaults_to_enabled() {
+        let serialized = toml::to_string(&Config::default()).unwrap();
+        let previous_config = serialized
+            .lines()
+            .filter(|line| !line.starts_with("practice_noi_weighted ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let config: Config = toml::from_str(&previous_config).unwrap();
+        assert!(config.practice_noi_weighted);
+    }
+
+    #[test]
+    fn missing_auto_create_setting_defaults_to_enabled() {
+        let serialized = toml::to_string(&Config::default()).unwrap();
+        let previous_config = serialized
+            .lines()
+            .filter(|line| !line.starts_with("auto_create_files ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let config: Config = toml::from_str(&previous_config).unwrap();
+        assert!(config.auto_create_files);
+    }
+
+    #[test]
+    fn config_and_data_directories_are_the_same() {
+        assert_eq!(Config::config_dir(), Config::data_dir());
+        assert_eq!(
+            Config::config_dir().file_name().and_then(|name| name.to_str()),
+            Some("cpos")
+        );
+    }
+
+    #[test]
+    fn legacy_file_migration_moves_new_files_without_overwriting() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let root = std::env::temp_dir().join(format!(
+            "cpos-config-migration-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let old = root.join("legacy");
+        let new = root.join("current");
+        std::fs::create_dir_all(old.join("templates")).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("config.toml"), "old").unwrap();
+        std::fs::write(new.join("config.toml"), "new").unwrap();
+        std::fs::write(old.join("templates").join("template.cpp"), "template").unwrap();
+
+        merge_move_dir(&old, &new);
+
+        assert_eq!(std::fs::read_to_string(new.join("config.toml")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(old.join("config.toml")).unwrap(), "old");
+        assert_eq!(
+            std::fs::read_to_string(new.join("templates").join("template.cpp")).unwrap(),
+            "template"
+        );
+        assert!(!old.join("templates").join("template.cpp").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

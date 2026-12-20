@@ -63,7 +63,7 @@ Cross-origin headers are permissive because traffic never leaves the machine.
 2. A content script reads public sample input and output from the page DOM.
 3. On Codeforces, when the statement uses grouped sample lines, the companion also records per-block line counts (`input_block_sizes`) for the VS Code panel.
 4. The companion `POST`s JSON to `127.0.0.1:27122` and/or `27121`.
-5. The receiving app stores samples, creates or updates a solution file, and optionally opens the editor.
+5. The receiving app stores samples and updates its problem metadata. It creates and opens a solution file only when automatic file creation is enabled (the default).
 6. VS Code forwards captures to the TUI when both are running, including the on-disk `solution_path` when files are saved in the open workspace folder.
 
 ## Submit flow
@@ -84,11 +84,11 @@ Passwords and session cookies remain in the browser; CPOS does not read or store
 | --- | --- |
 | User’s open folder (VS Code) | Solution sources (e.g. `1982C.cpp`) when `cpos.saveLocation` is `workspaceFolder` |
 | `~/cpos/` or configured `workspace_dir` | Default terminal workspace (`codeforces/`, `cses/`, templates) |
-| `~/.config/cpos/` or `~/Library/Application Support/cpos/` | Shared config and per-language templates |
-| Platform data directory (`~/.local/share/cpos/`, `~/Library/Application Support/cpos/`, etc.) | SQLite cache and CSES progress |
-| `~/.cpos-vscode/` | VS Code sample cache, problem metadata, compile artifacts |
+| `~/.config/cpos/` (or `$XDG_CONFIG_HOME/cpos/`) | All shared user files on every platform: `config.toml`, per-language `templates/`, `cpos.db` SQLite cache, CSES progress, raw AtCoder bulk JSON (`atcoder/`), statements/tests, and VS Code sample cache, problem metadata, sessions, and compile artifacts (`samples/`, `problems/`, `build/`, `last-problem.json`) |
 
-When VS Code has forwarded a `solution_path`, or the terminal detects a recent session or project-like working directory, pressing **`o`** in the TUI creates new problems in that folder instead of only under `~/cpos/`.
+The TUI Config tab's **Auto Create Files** setting (serialized as `auto_create_files`, on by default) controls automatic solution-file creation in both the TUI and VS Code capture flow. When off, CPOS still captures problem metadata, statements, and samples, but does not create or open a source file. Existing source files are still opened normally.
+
+When VS Code has forwarded a `solution_path`, or the terminal detects a recent session or project-like working directory, pressing **`o`** in the TUI uses that folder instead of only `~/cpos/`.
 
 Shared templates are stored per language in the CPOS config directory. The TUI
 and VS Code runner expose them over `/config`; browser edits are cached locally
@@ -107,10 +107,39 @@ Press `r` to refresh the local SQLite cache:
 | Platform | Synced data | Account-specific data |
 | --- | --- | --- |
 | Codeforces | Problems, submissions, rating history, contests | Configured Codeforces handle |
-| AtCoder | Problems and difficulty, contests, submission history, rating history | Configured AtCoder handle |
+| AtCoder | Problems, AI topic tags and difficulty, contests, submission history, rating history | Configured AtCoder handle |
 | CSES | Problem catalog and categories | Solved/attempted progress via an optional `PHPSESSID` cookie or the browser companion |
 
-Practice and analytics use the shared cache. AtCoder tasks retain their own rating scale, and AtCoder contest-series categories are used as tags because the metadata source has no consistent topic tags. CSES has no reliable per-problem rating, so its tasks are available in the catalog and progress views but excluded from rating-based recommendations and the Codeforces-specific goal Plan.
+Practice and analytics use the shared cache. AtCoder pulls bulk metadata
+(`merged-problems.json`, `problem-models.json`, `contests.json`) plus topic tags
+from the AtCoder AI Tagged Problems API; raw responses are cached under
+`~/.config/cpos/atcoder/` and refreshed with conditional HTTP requests. Topic
+tags are normalised onto the shared topic vocabulary so AtCoder AI tags (for
+example `graph theory`, `segment tree`) work alongside Codeforces native tags in
+filters, skill tracking, and weakness analysis.
+
+The Practice engine scores problems with optional Singapore NOI relevance.
+Topic priorities combine a curated index of historical Singapore NOI tasks
+(1998–2026) with topic classifications from the official IOI Syllabus
+(2025/2027 edition). This is a soft ranking signal, not an eligibility filter;
+it is enabled by default and can be toggled with `n` on the Practice tab or
+`practice_noi_weighted` in `config.toml`. AtCoder recommendations use the user's
+AtCoder rating where available. If there is no AtCoder rating, a CF rating of at
+least 1000 is converted with `AC ≈ 1.28 × (CF − 750)`. When both ratings exist,
+AtCoder is converted to CF scale with `CF ≈ 0.78 × AC + 750` (for AC ≥ 400); if
+the CF rating is at least 300 points higher, it is converted back to AC scale and
+used as the recommendation target. This is a heuristic, not an official rating
+equivalence. The Practice platform filter cycles All → Codeforces → CSES →
+AtCoder with `p`, and reverses with `P`. When problem tags are hidden, the Why
+column uses generic explanations instead of revealing topic names.
+The TUI also reuses a precomputed candidate index and cached query reports
+across mode and filter changes, avoiding a full rebuild for every interaction.
+
+CSES has no reliable per-problem rating, so its tasks are available in the
+catalog and progress views but excluded from rating-based recommendations and the
+Codeforces-specific goal Plan. Legacy config/data directories (including
+`~/.cpos-vscode/`) are migrated into `~/.config/cpos/` at startup without
+overwriting files that already exist there.
 
 CSES does not expose a public per-user historical submission feed. The first progress sync establishes a baseline; only progress first observed on later syncs can be recorded as activity, using the time it was observed. Older CSES streak dates cannot be reconstructed. The shared streak combines non-skipped submissions from all three platforms, using their available timestamps.
 

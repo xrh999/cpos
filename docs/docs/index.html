@@ -375,11 +375,11 @@ cpos</code></pre>
         <ol class="steps">
           <li>
             <strong>Open a folder in VS Code</strong>
-            <p>CPOS creates solution files here. (Skipping VS Code? The TUI uses <code>~/cpos</code>.)</p>
+            <p>By default, CPOS creates solution files here. (Skipping VS Code? The TUI uses <code>~/cpos</code>.) Automatic file creation can be disabled in Config.</p>
           </li>
           <li>
             <strong>Visit a problem page</strong>
-            <p>Say <a href="https://codeforces.com/problemset/problem/1971/D" target="_blank" rel="noopener">Codeforces 1971D</a>. The companion badge confirms the capture; <code>1971D.cpp</code> appears with samples loaded in the CPOS panel.</p>
+            <p>Say <a href="https://codeforces.com/problemset/problem/1971/D" target="_blank" rel="noopener">Codeforces 1971D</a>. With Auto Create Files enabled (the default), the companion badge confirms capture and <code>1971D.cpp</code> appears with samples loaded in the CPOS panel.</p>
           </li>
           <li>
             <strong>Solve, then Run All</strong>
@@ -412,7 +412,7 @@ cpos</code></pre>
         <div class="table-scroll">
           <table>
             <tr><th>Key</th><th>What it does</th></tr>
-            <tr><td><kbd>o</kbd> / <kbd>Enter</kbd></td><td>Open a problem — creates the file in your synced project folder, else <code>~/cpos</code></td></tr>
+            <tr><td><kbd>o</kbd> / <kbd>Enter</kbd></td><td>Start a problem in your synced project folder, else <code>~/cpos</code>; automatic file creation follows the Config setting</td></tr>
             <tr><td><kbd>v</kbd></td><td>Open the complete captured statement inside the TUI</td></tr>
             <tr><td><kbd>T</kbd></td><td>Run against samples</td></tr>
             <tr><td><kbd>s</kbd></td><td>Submit (queues for the browser companion)</td></tr>
@@ -429,10 +429,12 @@ cpos</code></pre>
           <table>
             <tr><th>Key</th><th>What it does</th></tr>
             <tr><td><kbd>m</kbd> / <kbd>M</kbd></td><td>Cycle the query mode forward / back (auto, weakness, push, refresh, upsolve, explore, plan)</td></tr>
+            <tr><td><kbd>p</kbd> / <kbd>P</kbd></td><td>Cycle the platform filter forward / back (All → Codeforces → CSES → AtCoder)</td></tr>
             <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Step the goal through CF rank milestones (Pupil → … → Legendary GM)</td></tr>
             <tr><td><kbd>t</kbd></td><td>Type an exact goal rating (900–3500)</td></tr>
             <tr><td><kbd>f</kbd></td><td>Open the tag-filter page to include/exclude tags, choose AND/OR matching, and apply saved filters</td></tr>
             <tr><td><kbd>y</kbd></td><td>Cycle the contest-freshness floor (off → last 2 years → last 4 years)</td></tr>
+            <tr><td><kbd>n</kbd></td><td>Toggle Singapore NOI / IOI Syllabus topic weighting on/off (saved in <code>config.toml</code>)</td></tr>
             <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Move through recommendations</td></tr>
             <tr><td><kbd>Enter</kbd> / <kbd>o</kbd></td><td>Start the selected problem in the normal solve flow</td></tr>
           </table>
@@ -461,7 +463,8 @@ cpos</code></pre>
         <p>
           A background task caches Codeforces problems, submissions, rating history, and
           contests; AtCoder problems, submissions, rating history, and contest dates; and
-          the CSES problem catalog. Press <kbd>r</kbd> to refresh. Configure an AtCoder handle
+          the CSES problem catalog. AtCoder includes AI-tagged topic metadata for Practice.
+          Press <kbd>r</kbd> to refresh. Configure an AtCoder handle
           in Config for account-specific AtCoder data. CSES progress arrives from the browser
           companion, or from a configured <code>cses_session</code> cookie.
         </p>
@@ -507,7 +510,7 @@ cpos</code></pre>
             <tr><td><code>cpos.compileCommands</code></td><td>—</td><td>Override compile/run commands (<code>{source}</code>, <code>{output}</code>, <code>{dir}</code>, <code>{classname}</code> placeholders)</td></tr>
             <tr><td><code>cpos.capturePort</code></td><td><code>27122</code></td><td>Port for the local capture server</td></tr>
             <tr><td><code>cpos.autoStartCaptureServer</code></td><td><code>true</code></td><td>Start the capture server when VS Code opens</td></tr>
-            <tr><td><code>cpos.openOnCapture</code></td><td><code>true</code></td><td>Open the solution file when a capture arrives</td></tr>
+            <tr><td><code>cpos.openOnCapture</code></td><td><code>true</code></td><td>Open a newly created solution file when a capture arrives (requires shared Auto Create Files to be enabled)</td></tr>
             <tr><td><code>cpos.saveSamplesNextToSolution</code></td><td><code>false</code></td><td>Write a <code>&lt;solution&gt;.samples.json</code> beside each solution</td></tr>
             <tr><td><code>cpos.showVisualizeButton</code></td><td><code>false</code></td><td>Show the Visualize button in the panel (the command always works)</td></tr>
           </table>
@@ -712,13 +715,22 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
         <p>
           Only <strong>unsolved, rated</strong> Codeforces and AtCoder problems survive;
           CSES has no reliable per-problem rating and is omitted from rating-scored
-          recommendations. AtCoder uses its own rating scale and contest-series categories
-          rather than consistent topic tags. Optional tag include/exclude lists and a hard
-          contest-year floor apply next. Without an explicit
+          recommendations. AtCoder uses its own rating scale and contest-series categories,
+          plus AI-tagged topic metadata normalised to the shared topic vocabulary.
+          Optional tag include/exclude lists and a hard contest-year floor apply next.
+          Without an explicit
           rating range, the band runs from a mode-dependent floor (level −200 for most modes,
           −250 for refresh, −400 for explore, none for upsolve) up to <strong>level +700</strong>.
           Contest years missing from the cache are estimated by regression over known contest
           ids, so the freshness filter works across the whole problemset.
+        </p>
+        <p>
+          AtCoder recommendations use your AtCoder rating when available. If it is missing,
+          Codeforces ratings of at least 1000 convert as <code>AC ≈ 1.28 × (CF − 750)</code>.
+          When both ratings exist, AtCoder ratings of at least 400 convert to Codeforces
+          scale as <code>CF ≈ 0.78 × AC + 750</code>; if the CF rating is at least 300
+          points higher, that higher estimate is converted back to AtCoder scale and used.
+          This is a recommendation heuristic, not an official rating equivalence.
         </p>
 
         <h3>Scoring signals</h3>
@@ -731,6 +743,7 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
             <tr><td><strong>Popularity</strong></td><td>Log-scaled solve count, dampened below 200 solvers — well-tested problems are usually better written</td></tr>
             <tr><td><strong>Spaced repetition</strong></td><td>Tags you own but haven't touched ramp up over 120 days of inactivity (refresh mode)</td></tr>
             <tr><td><strong>Unfinished attempts</strong></td><td>Problems you tried but never got accepted decay on a 180-day half-life (upsolve mode)</td></tr>
+            <tr><td><strong>Singapore NOI relevance</strong></td><td>Soft topic-priority score from a curated 1998–2026 Singapore NOI task index and the official 2025/2027 IOI Syllabus; enabled by default and toggleable with <code>n</code> or <code>practice_noi_weighted</code>, never a hard problem filter</td></tr>
           </table>
         </div>
         <p>
@@ -739,6 +752,12 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
           band, so the list is never fifteen identical DP problems. With no history at all
           (cold start), scoring biases toward popular problems near rating 1200 until your
           submissions fill the model in.
+        </p>
+        <p>
+          When problem tags are hidden, the Practice Why column uses generic
+          explanations so it does not disclose topic names. With tags shown, it keeps
+          the detailed reasons. The TUI reuses its precomputed problem index and cached
+          reports when modes or filters change to keep these updates responsive.
         </p>
 
         <h3>Seven query modes</h3>
@@ -770,7 +789,8 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
           <strong>Level vs CF rating.</strong> The solve-derived level only chooses problem
           difficulty; it never substitutes for your official rating. Only the synced CF
           rating measures the gap to a goal or marks it reached. Plans are Codeforces-only. CSES tasks have no ratings, and AtCoder uses a separate
-          rating scale. The TUI's include/exclude tag filters and AND/OR matching are saved
+          rating scale; Practice recommendations apply the conversion heuristic described
+          above when useful. The TUI's include/exclude tag filters and AND/OR matching are saved
           in <code>config.toml</code> when you apply them.
         </div>
 
@@ -794,6 +814,7 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
             <tr><td><code>year</code></td><td>Contest-year floor (hard filter)</td></tr>
             <tr><td><code>count</code></td><td>1–100, default 30</td></tr>
             <tr><td><code>goal</code></td><td>Target rating, 900–3500</td></tr>
+            <tr><td><code>noi</code> / <code>noi_weighted</code></td><td><code>1</code>/<code>true</code> or <code>0</code>/<code>false</code> to override the saved NOI-weighting setting</td></tr>
           </table>
         </div>
         <p>
@@ -839,9 +860,7 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
             <tr><th>Location</th><th>Contents</th></tr>
             <tr><td>Your open folder (VS Code)</td><td>Solution sources, e.g. <code>1982C.cpp</code></td></tr>
             <tr><td><code>~/cpos/</code> or <code>workspace_dir</code></td><td>Default terminal workspace (<code>codeforces/</code>, <code>cses/</code>, templates)</td></tr>
-            <tr><td>Config dir (see <a href="#configuration">Configuration</a>)</td><td>Shared config and per-language templates</td></tr>
-            <tr><td>Platform data dir</td><td>SQLite cache and CSES progress</td></tr>
-            <tr><td><code>~/.cpos-vscode/</code></td><td>VS Code sample cache, problem metadata, compile artifacts</td></tr>
+            <tr><td><code>~/.config/cpos/</code> (or <code>$XDG_CONFIG_HOME/cpos/</code>)</td><td>All shared CPOS user files on every platform: <code>config.toml</code>, per-language templates, SQLite cache, CSES progress, AtCoder cache, statements/tests, and VS Code samples, problem metadata, sessions, and compile artifacts</td></tr>
           </table>
         </div>
         <h3>The interactive architecture graph</h3>
@@ -865,10 +884,8 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
         <h3>Terminal app — <code>config.toml</code></h3>
         <div class="table-scroll">
           <table>
-            <tr><th>OS</th><th>Path</th></tr>
-            <tr><td>macOS</td><td><code>~/Library/Application Support/cpos/config.toml</code></td></tr>
-            <tr><td>Linux</td><td><code>~/.config/cpos/config.toml</code></td></tr>
-            <tr><td>Windows</td><td><code>%APPDATA%\cpos\config.toml</code></td></tr>
+            <tr><th>Platform</th><th>Path</th></tr>
+            <tr><td>macOS, Linux, Windows</td><td><code>~/.config/cpos/config.toml</code> (or <code>$XDG_CONFIG_HOME/cpos/config.toml</code> when set)</td></tr>
           </table>
         </div>
         <div class="codeblock">
@@ -886,7 +903,16 @@ atcoder = <span class="hl">"your_atcoder_handle"</span></code></pre>
           <code>mono</code> is the single-accent minimal one; <code>light</code> suits light
           terminal setups. Set <code>workspace_dir</code> to change where the TUI creates
           solution files, <code>atcoder</code> under <code>[handles]</code> to sync your
-          AtCoder account, and <code>cses_session</code> to sync CSES progress server-side.
+          AtCoder account, <code>cses_session</code> to sync CSES progress server-side, and
+          <code>practice_noi_weighted</code> to toggle Singapore NOI / IOI Syllabus weighting
+          (on by default). All other CPOS user files — templates, cache, progress, and VS Code
+          data — share the same <code>~/.config/cpos/</code> directory; legacy locations and
+          <code>~/.cpos-vscode/</code> are migrated at startup without overwriting existing files.
+        </p>
+        <p>
+          The Config tab's <strong>Auto Create Files</strong> toggle is on by default and
+          is shared with VS Code. When off, captures still save problem metadata and samples,
+          but CPOS does not automatically create a solution source file.
         </p>
         <p>
           Shared per-language templates live in the config directory and are served over

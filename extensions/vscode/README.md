@@ -27,7 +27,7 @@ Part of the **CPOS** project — works with the [terminal app](https://github.co
 1. Install from the **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=sohamaggarwal.cpos-vscode)** and a browser companion: **[Chrome Web Store](https://chromewebstore.google.com/detail/gjnbapmjonegeeamdeahcoojgokeogmm)** or Firefox from source in the CPOS repo
 2. Open the folder where you want solution files
 3. Open a Codeforces, CSES, or AtCoder problem in your browser
-4. CPOS creates the solution file (for example `1982C.cpp`) with samples attached
+4. By default, CPOS creates the solution file (for example `1982C.cpp`) with samples attached
 5. Write code and use the **CPOS panel** to **Run All** or **Submit**
 
 ## The CPOS panel
@@ -54,6 +54,9 @@ templates. VS Code’s normal
 legacy template path, compile commands, and timeouts.
 
 By default, files are created in the **currently open workspace folder**.
+The TUI's **Auto Create Files** setting in Config controls whether captures
+automatically create solution files in both the TUI and VS Code extension. It is
+on by default; when disabled, problem metadata and samples are still captured.
 
 Submit requires a browser companion and an active login on the judge site.
 

@@ -2,6 +2,7 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promises as fs, existsSync, readFileSync, statSync } from "node:fs";
+import type { Dirent } from "node:fs";
 import * as vscode from "vscode";
 import {
   javaClassName,
@@ -137,6 +138,7 @@ const DEFAULT_TEMPLATES: Record<string, string> = {
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   extContext = context;
+  await migrateLegacyCposData();
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 80);
   status.command = "cpos.focusPanel";
   actionsProvider = new CposActionsProvider(context.extensionUri);
@@ -870,19 +872,22 @@ async function captureProblem(problem: CapturedProblem): Promise<{ meta: Problem
   const compileConfig = getCompileConfig(lang);
   const active = activeEditorFilePath();
   const attachToActive = !!active && activeNameMatchesProblem(active, problem);
+  const autoCreateFiles = tuiConfig().autoCreateFiles ?? true;
 
   let solutionPath: string;
   if (attachToActive) {
     solutionPath = active as string;
   } else {
     solutionPath = await resolveSolutionPath(problem, compileConfig.extension);
-    await fs.mkdir(path.dirname(solutionPath), { recursive: true });
-    if (!(await exists(solutionPath))) {
-      await fs.writeFile(
-        solutionPath,
-        await templateFor(lang, lang === "java" ? path.parse(solutionPath).name : undefined),
-        "utf8"
-      );
+    if (autoCreateFiles) {
+      await fs.mkdir(path.dirname(solutionPath), { recursive: true });
+      if (!(await exists(solutionPath))) {
+        await fs.writeFile(
+          solutionPath,
+          await templateFor(lang, lang === "java" ? path.parse(solutionPath).name : undefined),
+          "utf8"
+        );
+      }
     }
   }
 
@@ -922,7 +927,7 @@ async function captureProblem(problem: CapturedProblem): Promise<{ meta: Problem
 
   // Only open/switch when we used a separate file. If we attached to the file
   // you're already on, leave your editor exactly where it is.
-  if (!attachToActive && config().get<boolean>("openOnCapture", true)) {
+  if (!attachToActive && autoCreateFiles && config().get<boolean>("openOnCapture", true)) {
     const document = await vscode.workspace.openTextDocument(solutionPath);
     await vscode.window.showTextDocument(document);
   }
@@ -931,7 +936,9 @@ async function captureProblem(problem: CapturedProblem): Promise<{ meta: Problem
   void refreshVisualizer();
   const detail = attachToActive
     ? `${tests.length} sample(s) → ${path.basename(solutionPath)}`
-    : `${tests.length} sample(s)`;
+    : autoCreateFiles
+      ? `${tests.length} sample(s)`
+      : `${tests.length} sample(s); solution file not created`;
   vscode.window.showInformationMessage(`CPOS · ${problem.id} (${problem.name}) — ${detail}.`);
   await forwardCaptureToTui({ ...problem, tests }, solutionPath);
   return { meta: lastProblem, sampleCount: tests.length };
@@ -1146,22 +1153,133 @@ function absolutizeCommand(command: string): string {
 type TuiConfig = {
   defaultLanguage?: string;
   templateFile?: string;
+  autoCreateFiles?: boolean;
   compileCommands: Record<string, Partial<CompileConfig>>;
 };
 
 let tuiConfigCache: TuiConfig | undefined;
 let tuiConfigMtime = -1;
 
+// All CPOS user files live in the XDG-style ~/.config/cpos directory on every
+// platform (or $XDG_CONFIG_HOME/cpos when set), matching the terminal app.
+function cposDir(): string {
+  const xdg = process.env.XDG_CONFIG_HOME;
+  const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".config");
+  return path.join(base, "cpos");
+}
+
 function tuiConfigPath(): string {
+  return path.join(cposDir(), "config.toml");
+}
+
+function legacyPlatformConfigDir(): string {
   if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", "cpos", "config.toml");
+    return path.join(os.homedir(), "Library", "Application Support", "cpos");
   }
   if (process.platform === "win32") {
     const base = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
-    return path.join(base, "cpos", "config.toml");
+    return path.join(base, "cpos");
   }
   const base = process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config");
-  return path.join(base, "cpos", "config.toml");
+  return path.join(base, "cpos");
+}
+
+function legacyPlatformDataDir(): string {
+  if (process.platform === "darwin") {
+    return path.join(os.homedir(), "Library", "Application Support", "cpos");
+  }
+  if (process.platform === "win32") {
+    const base = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
+    return path.join(base, "cpos");
+  }
+  const base = process.env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local", "share");
+  return path.join(base, "cpos");
+}
+
+function legacyCposDirs(): string[] {
+  const current = path.resolve(cposDir());
+  const legacy = [
+    path.join(os.homedir(), ".cpos-vscode"),
+    legacyPlatformConfigDir(),
+    legacyPlatformDataDir()
+  ]
+    .map((dir) => path.resolve(dir))
+    .filter((dir) => dir !== current);
+  return [...new Set(legacy)];
+}
+
+async function mergeMoveDir(src: string, dst: string): Promise<void> {
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(src, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  try {
+    await fs.mkdir(dst, { recursive: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const from = path.join(src, entry.name);
+    const to = path.join(dst, entry.name);
+    if (entry.isDirectory()) {
+      let dstExists = false;
+      let dstIsDir = false;
+      try {
+        dstExists = true;
+        dstIsDir = (await fs.stat(to)).isDirectory();
+      } catch {
+        dstExists = false;
+      }
+      if (dstExists && !dstIsDir) continue;
+      await mergeMoveDir(from, to);
+    } else if (entry.isFile() || entry.isSymbolicLink()) {
+      try {
+        await fs.lstat(to);
+        continue; // never overwrite files already in the new location
+      } catch {
+        /* destination free */
+      }
+      try {
+        await fs.rename(from, to);
+      } catch {
+        try {
+          await fs.copyFile(from, to);
+          await fs.unlink(from);
+        } catch {
+          /* leave the legacy file in place */
+        }
+      }
+    }
+  }
+  try {
+    await fs.rmdir(src);
+  } catch {
+    /* legacy directory still has conflicting or unmoved files */
+  }
+}
+
+async function migrateLegacyCposData(): Promise<void> {
+  const current = cposDir();
+  const legacy = legacyCposDirs();
+  const existing: string[] = [];
+  for (const dir of legacy) {
+    try {
+      if ((await fs.stat(dir)).isDirectory()) existing.push(dir);
+    } catch {
+      /* not present */
+    }
+  }
+  if (existing.length === 0) return;
+  try {
+    await fs.mkdir(current, { recursive: true });
+    for (const dir of existing) {
+      await mergeMoveDir(dir, current);
+    }
+  } catch (error) {
+    OUTPUT.appendLine(`Could not migrate legacy CPOS data: ${String(error)}`);
+  }
 }
 
 function sharedTemplatePath(lang: string): string {
@@ -1225,8 +1343,7 @@ function tuiConfig(): TuiConfig {
   }
 }
 
-// Minimal TOML reader for just the keys we share with the TUI: top-level
-// default_language / template_file and [compile_commands.<lang>] tables.
+// Minimal TOML reader for the shared TUI settings used by the extension.
 function parseTuiConfig(text: string): TuiConfig {
   const cfg: TuiConfig = { compileCommands: {} };
   let section = "";
@@ -1240,13 +1357,20 @@ function parseTuiConfig(text: string): TuiConfig {
     }
     const kv = line.match(/^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/);
     if (!kv) continue;
-    const value = parseTomlString(kv[2]);
-    if (value === undefined) continue;
     const key = kv[1];
     if (section === "") {
-      if (key === "default_language") cfg.defaultLanguage = value;
-      else if (key === "template_file") cfg.templateFile = value;
+      if (key === "auto_create_files") {
+        if (kv[2] === "true") cfg.autoCreateFiles = true;
+        else if (kv[2] === "false") cfg.autoCreateFiles = false;
+      } else {
+        const value = parseTomlString(kv[2]);
+        if (value === undefined) continue;
+        if (key === "default_language") cfg.defaultLanguage = value;
+        else if (key === "template_file") cfg.templateFile = value;
+      }
     } else if (section.startsWith("compile_commands.")) {
+      const value = parseTomlString(kv[2]);
+      if (value === undefined) continue;
       const lang = section.slice("compile_commands.".length);
       const entry = cfg.compileCommands[lang] ?? (cfg.compileCommands[lang] = {});
       if (key === "compile") entry.compile = value;
@@ -1458,6 +1582,7 @@ async function saveCsesSlugLookup(meta: ProblemMeta): Promise<void> {
   if (!slug) return;
   const file = path.join(dataDir(), "cses-slugs.json");
   let lookup: Record<string, Omit<ProblemMeta, "solutionPath">> = {};
+  await fs.mkdir(dataDir(), { recursive: true });
   try {
     lookup = JSON.parse(await fs.readFile(file, "utf8")) as typeof lookup;
   } catch {
@@ -1550,7 +1675,7 @@ function materializeTemplate(template: string, lang: string, className?: string)
 }
 
 function dataDir(): string {
-  return path.join(os.homedir(), ".cpos-vscode");
+  return cposDir();
 }
 
 async function saveSamples(solutionPath: string, tests: TestCase[]): Promise<void> {
@@ -1656,26 +1781,13 @@ function codeforcesProblemUrl(id: string): string | undefined {
   return `https://codeforces.com/problemset/problem/${match[1]}/${match[2]}`;
 }
 
-function tuiDataDir(): string {
-  if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", "cpos");
-  }
-  if (process.platform === "win32") {
-    const base = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
-    return path.join(base, "cpos");
-  }
-  const base = process.env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local", "share");
-  return path.join(base, "cpos");
-}
-
 async function saveCsesProgress(progress: CsesProgress): Promise<void> {
   const json = JSON.stringify(progress, null, 2);
-  await fs.mkdir(dataDir(), { recursive: true });
-  await fs.writeFile(path.join(dataDir(), "cses-progress.json"), json, "utf8");
-  // Mirror to TUI data dir so both apps share progress.
-  const tuiDir = tuiDataDir();
-  await fs.mkdir(tuiDir, { recursive: true });
-  await fs.writeFile(path.join(tuiDir, "cses_progress.json"), json, "utf8");
+  const dir = dataDir();
+  await fs.mkdir(dir, { recursive: true });
+  // Keep the VS Code and TUI spellings side-by-side in the shared CPOS dir.
+  await fs.writeFile(path.join(dir, "cses-progress.json"), json, "utf8");
+  await fs.writeFile(path.join(dir, "cses_progress.json"), json, "utf8");
 }
 
 async function runTests(indices?: number[]): Promise<void> {

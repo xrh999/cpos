@@ -14,6 +14,10 @@ feature is individually toggleable from the popup, and everything stays read-onl
 uses public ntfy.sh topics containing race metadata and replies—not source code,
 cookies, or passwords.
 
+The local CPOS recommendation engine also includes optional Singapore NOI / IOI
+Syllabus topic weighting and AtCoder AI-tagged topics; it uses the TUI's saved
+weighting preference.
+
 **Current version:** 0.15.4 (see [CHANGELOG.md](../../CHANGELOG.md)).
 
 ## Permissions

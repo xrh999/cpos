@@ -50,6 +50,11 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
             mode_spans.push(Span::styled(m.label(), Style::default().fg(t.dim)));
         }
     }
+    mode_spans.push(Span::styled("  ·  platform ", Style::default().fg(t.dim)));
+    mode_spans.push(Span::styled(
+        app.practice_platform_filter.label(),
+        Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+    ));
     lines.push(Line::from(mode_spans));
 
     // Status line: level, goal, readiness, active filters.
@@ -390,10 +395,14 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
             txt("solve  "),
             key("m "),
             txt("mode  "),
+            key("p/P "),
+            txt("platform  "),
             key("f "),
             txt("filters  "),
             key("y "),
-            txt("recency  goal in Config"),
+            txt("recency  "),
+            key("n "),
+            txt("NOI weight  goal in Config"),
         ])),
         area,
     );
@@ -404,7 +413,7 @@ mod tests {
     use super::display_why;
 
     #[test]
-    fn hidden_tags_use_a_generic_reason() {
+    fn hidden_problem_tags_use_a_generic_reason() {
         let reasons = vec![
             "weak topic trees: your skill ≈1000 vs level 1300".to_string(),
             "stretch at 1400 (+100) vs your trees ≈1300".to_string(),
@@ -414,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn showing_tags_preserves_the_original_reason() {
+    fn shown_problem_tags_keep_the_original_reason() {
         let reasons = vec!["weak topic trees: your skill ≈1000 vs level 1300".to_string()];
 
         assert_eq!(

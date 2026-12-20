@@ -13,6 +13,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased
+
+### Added
+- **Singapore NOI-aware Practice recommendations.** A curated 1998–2026 Singapore NOI task index and topic priorities from the official IOI Syllabus (2025/2027 edition) now contribute an optional relevance score to recommendations and goal readiness. Weighting is on by default and can be toggled with `n` in Practice or from Config.
+- **AtCoder AI topic metadata and rating-aware recommendations.** AtCoder problems now use AI-tagged topics alongside difficulty, contests, and account ratings. Recommendations use AtCoder Elo where available; when both ratings exist, a CF estimate at least 300 points higher than the converted AtCoder rating is converted back and used as the target.
+- **Practice platform filter.** Press `p` to cycle All → Codeforces → CSES → AtCoder and `P` to cycle backward.
+- **Auto Create Files setting.** The TUI Config tab can disable automatic solution-file creation in both the TUI and VS Code capture flow; it remains enabled by default. Captures still save problem metadata and samples when disabled.
+- **Unified user data directory.** Config, templates, cache, progress, and other CPOS data now share `~/.config/cpos/` (or `$XDG_CONFIG_HOME/cpos/`); legacy platform and VS Code data are migrated without overwriting existing destination files.
+
+### Changed
+- Practice recommendations reuse a precomputed index, contest freshness data, and cached reports when changing modes or filters.
+- The Practice Why column uses generic explanations when problem tags are hidden; original detailed reasons remain when tags are shown.
+
+---
+
 ## VS Code extension 0.6.3 · Browser companions 0.17.1 (2026-11-02)
 
 ### Fixed

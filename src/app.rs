@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use crate::data::cache::Cache;
 use crate::data::config::Config;
 use crate::data::models::*;
+use crate::engine::noi;
 use crate::engine::practice;
 use crate::engine::statement::{StatementBlock, StatementDocument};
 use crate::engine::weakness;
@@ -53,40 +54,40 @@ fn cses_progress_path() -> PathBuf {
     Config::data_dir().join("cses_progress.json")
 }
 
-fn legacy_cses_progress_path() -> Option<PathBuf> {
-    dirs::home_dir().map(|h| h.join(".cpos-vscode/cses-progress.json"))
+fn cses_progress_candidates() -> Vec<PathBuf> {
+    let mut candidates = vec![
+        cses_progress_path(),
+        Config::data_dir().join("cses-progress.json"),
+    ];
+    if let Some(home) = dirs::home_dir() {
+        candidates.push(home.join(".cpos-vscode").join("cses-progress.json"));
+    }
+    candidates
 }
 
 fn has_saved_cses_progress() -> bool {
-    cses_progress_path().exists()
-        || legacy_cses_progress_path()
-            .as_ref()
-            .map_or(false, |path| path.exists())
+    cses_progress_candidates()
+        .iter()
+        .any(|path| path.exists())
 }
 
 pub fn load_cses_progress() -> CsesProgress {
-    std::fs::read_to_string(cses_progress_path())
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .or_else(|| {
-            legacy_cses_progress_path().and_then(|path| {
-                std::fs::read_to_string(path)
-                    .ok()
-                    .and_then(|s| serde_json::from_str(&s).ok())
-            })
+    cses_progress_candidates()
+        .into_iter()
+        .find_map(|path| {
+            let raw = std::fs::read_to_string(path).ok()?;
+            serde_json::from_str(&raw).ok()
         })
         .unwrap_or_default()
 }
 
 pub fn save_cses_progress(p: &CsesProgress) {
-    let _ = std::fs::create_dir_all(Config::data_dir());
+    let dir = Config::data_dir();
+    let _ = std::fs::create_dir_all(&dir);
     if let Ok(s) = serde_json::to_string_pretty(p) {
+        // Keep the TUI and VS Code spellings together in the shared CPOS dir.
         let _ = std::fs::write(cses_progress_path(), &s);
-        if let Some(home) = dirs::home_dir() {
-            let vscode_dir = home.join(".cpos-vscode");
-            let _ = std::fs::create_dir_all(&vscode_dir);
-            let _ = std::fs::write(vscode_dir.join("cses-progress.json"), s);
-        }
+        let _ = std::fs::write(dir.join("cses-progress.json"), s);
     }
 }
 
@@ -324,6 +325,15 @@ impl PlatformFilter {
             PlatformFilter::Single(Platform::AtCoder) => PlatformFilter::All,
         }
     }
+
+    pub fn previous(&self) -> PlatformFilter {
+        match self {
+            PlatformFilter::All => PlatformFilter::Single(Platform::AtCoder),
+            PlatformFilter::Single(Platform::Codeforces) => PlatformFilter::All,
+            PlatformFilter::Single(Platform::Cses) => PlatformFilter::Single(Platform::Codeforces),
+            PlatformFilter::Single(Platform::AtCoder) => PlatformFilter::Single(Platform::Cses),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -382,8 +392,11 @@ pub struct App {
 
     // Practice tab — the central engine drives both this and GET /recommend.
     pub practice: Option<practice::PracticeReport>,
+    /// Cached query-independent practice data so mode/filter changes are fast.
+    practice_index: Option<practice::PracticeIndex>,
     pub practice_selected: usize,
     pub practice_mode: practice::Mode,
+    pub practice_platform_filter: PlatformFilter,
     pub practice_tags: Vec<String>,
     pub practice_exclude_tags: Vec<String>,
     pub practice_tag_match: practice::TagMatch,
@@ -507,8 +520,10 @@ impl App {
             cses_solved: std::collections::HashSet::new(),
             cses_attempted: std::collections::HashSet::new(),
             practice: None,
+            practice_index: None,
             practice_selected: 0,
             practice_mode: practice::Mode::Auto,
+            practice_platform_filter: PlatformFilter::All,
             practice_tags,
             practice_exclude_tags,
             practice_tag_match,
@@ -664,24 +679,18 @@ impl App {
                     if target_tags.is_empty() {
                         true
                     } else {
+                        let has_tag = |p: &Problem, target: &str| {
+                            p.tags.iter().any(|tag| noi::tag_matches(tag, target))
+                                || p.category
+                                    .as_deref()
+                                    .is_some_and(|category| noi::tag_matches(category, target))
+                        };
                         match self.tag_filter_mode {
                             TagFilterMode::And => {
-                                target_tags.iter().all(|&target| {
-                                    p.tags.iter().any(|t| t.to_lowercase() == target.to_lowercase())
-                                        || p.category
-                                            .as_ref()
-                                            .map(|c| c.to_lowercase() == target.to_lowercase())
-                                            .unwrap_or(false)
-                                })
+                                target_tags.iter().all(|&target| has_tag(p, target))
                             }
                             TagFilterMode::Or => {
-                                target_tags.iter().any(|&target| {
-                                    p.tags.iter().any(|t| t.to_lowercase() == target.to_lowercase())
-                                        || p.category
-                                            .as_ref()
-                                            .map(|c| c.to_lowercase() == target.to_lowercase())
-                                            .unwrap_or(false)
-                                })
+                                target_tags.iter().any(|&target| has_tag(p, target))
                             }
                         }
                     }
@@ -723,6 +732,12 @@ impl App {
         }
     }
 
+    /// Drop precomputed Practice data after problems, submissions, CSES
+    /// progress, ratings, or contests change.
+    pub fn invalidate_practice(&mut self) {
+        self.practice_index = None;
+    }
+
     pub fn mark_solved_problems(&mut self) {
         let mut solved_set = std::collections::HashSet::new();
         let mut attempted_set = std::collections::HashSet::new();
@@ -755,6 +770,7 @@ impl App {
                 prob.status = SolveStatus::Unsolved;
             }
         }
+        self.invalidate_practice();
     }
 
     pub fn compute_analytics(&mut self) {
@@ -774,6 +790,10 @@ impl App {
         }
         let query = practice::PracticeQuery {
             mode: self.practice_mode,
+            platform: match self.practice_platform_filter {
+                PlatformFilter::All => None,
+                PlatformFilter::Single(platform) => Some(platform),
+            },
             tags: self.practice_tags.clone(),
             exclude_tags: self.practice_exclude_tags.clone(),
             tag_match: self.practice_tag_match,
@@ -781,17 +801,24 @@ impl App {
             min_year: self.practice_min_year,
             goal: Some(self.target_rating),
             difficulty_offset: self.config.practice_difficulty_offset,
+            noi_weighted: self.config.practice_noi_weighted,
             ..Default::default()
         };
-        let mut practice_contests = self.contests.clone();
-        practice_contests.extend(self.atcoder_contests.iter().cloned());
-        let report = practice::build_report(
-            &self.problems,
-            &self.submissions,
-            &practice_contests,
-            user_rating,
-            &query,
-        );
+        if self.practice_index.is_none() {
+            let mut practice_contests = self.contests.clone();
+            practice_contests.extend(self.atcoder_contests.iter().cloned());
+            self.practice_index = Some(practice::PracticeIndex::build(
+                &self.problems,
+                &self.submissions,
+                &practice_contests,
+                user_rating,
+            ));
+        }
+        let report = self
+            .practice_index
+            .as_ref()
+            .expect("practice index initialized")
+            .report(&self.problems, &self.submissions, &query);
         if self.practice_selected >= report.recs.len() {
             self.practice_selected = 0;
         }
@@ -804,6 +831,17 @@ impl App {
             self.practice_mode.next()
         } else {
             self.practice_mode.prev()
+        };
+        self.practice_selected = 0;
+        self.compute_practice();
+    }
+
+    /// Cycle the Practice platform filter using the Problems tab's platform order.
+    pub fn practice_cycle_platform(&mut self, dir: i32) {
+        self.practice_platform_filter = if dir >= 0 {
+            self.practice_platform_filter.next()
+        } else {
+            self.practice_platform_filter.previous()
         };
         self.practice_selected = 0;
         self.compute_practice();
@@ -885,7 +923,7 @@ impl App {
             .problems
             .iter()
             .flat_map(|problem| problem.tags.iter())
-            .map(|tag| tag.to_lowercase())
+            .map(|tag| noi::canonical_topic(tag))
             .filter(|tag| tag.starts_with(&query) && tag != &query)
             .collect();
         tags.sort();
@@ -958,6 +996,7 @@ impl App {
         let contests = cache.get_contests(Platform::Codeforces)?;
         self.set_contests(contests);
         self.atcoder_contests = cache.get_contests(Platform::AtCoder)?;
+        self.invalidate_practice();
         self.compute_practice();
         Ok(())
     }
@@ -1380,6 +1419,7 @@ impl App {
             .any(|p| p.platform == problem.platform && p.id == problem.id)
         {
             self.problems.push(problem.clone());
+            self.invalidate_practice();
         }
         self.platform_filter = PlatformFilter::All;
         self.search_query.clear();
@@ -1468,6 +1508,7 @@ impl App {
         upcoming.extend(finished);
         self.contests = upcoming;
         self.contest_selected = 0;
+        self.invalidate_practice();
     }
 
     fn start_problem_inner(&mut self, problem: Problem) -> Option<StartedProblem> {
@@ -1480,7 +1521,7 @@ impl App {
             .cloned()
         {
             let already_existed = external.exists();
-            if !external.exists() {
+            if !already_existed && self.config.auto_create_files {
                 if let Some(parent) = external.parent() {
                     let _ = std::fs::create_dir_all(parent);
                 }
@@ -1491,17 +1532,27 @@ impl App {
                     return None;
                 }
             }
-            self.persist_session(&problem, Some(&external));
+            self.persist_session(
+                &problem,
+                external.exists().then_some(external.as_path()),
+            );
             let url = problem.url.clone();
             self.status_message = format!(
-                "{} {} — {}",
+                "{} {} — {}{}",
                 if already_existed {
                     "Reopened"
-                } else {
+                } else if self.config.auto_create_files {
                     "Started"
+                } else {
+                    "Selected (file not created)"
                 },
                 problem.id,
-                external.display()
+                external.display(),
+                if self.config.auto_create_files || already_existed {
+                    ""
+                } else {
+                    " — enable Auto Create Files in Config to create it automatically"
+                }
             );
             return Some(StartedProblem {
                 problem,
@@ -1515,10 +1566,10 @@ impl App {
         {
             let solution_path = workspace::solution_path_in_dir(&user_dir, &problem, &ext);
             let already_existed = solution_path.exists();
-            if let Some(parent) = solution_path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            if !already_existed {
+            if !already_existed && self.config.auto_create_files {
+                if let Some(parent) = solution_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
                 let source =
                     workspace::materialize_template_for_path(&template, &ext, &solution_path);
                 if std::fs::write(&solution_path, source).is_err() {
@@ -1530,17 +1581,27 @@ impl App {
                 }
             }
             self.set_solution_path(&problem, solution_path.clone());
-            self.persist_session(&problem, Some(&solution_path));
+            self.persist_session(
+                &problem,
+                solution_path.exists().then_some(solution_path.as_path()),
+            );
             let url = problem.url.clone();
             self.status_message = format!(
-                "{} {} — {}",
+                "{} {} — {}{}",
                 if already_existed {
                     "Reopened"
-                } else {
+                } else if self.config.auto_create_files {
                     "Started"
+                } else {
+                    "Selected (file not created)"
                 },
                 problem.id,
-                solution_path.display()
+                solution_path.display(),
+                if self.config.auto_create_files || already_existed {
+                    ""
+                } else {
+                    " — enable Auto Create Files in Config to create it automatically"
+                }
             );
             return Some(StartedProblem {
                 problem,
@@ -1550,26 +1611,41 @@ impl App {
             });
         }
 
-        let already_existed = workspace::solution_path(&self.config, &problem, &ext).exists();
-        let solution_path = match workspace::scaffold(&self.config, &problem, &ext, &template) {
-            Ok(p) => p,
-            Err(e) => {
-                self.status_message = format!("Could not create solution file: {e}");
-                return None;
+        let expected_path = workspace::solution_path(&self.config, &problem, &ext);
+        let already_existed = expected_path.exists();
+        let solution_path = if already_existed || !self.config.auto_create_files {
+            expected_path
+        } else {
+            match workspace::scaffold(&self.config, &problem, &ext, &template) {
+                Ok(path) => path,
+                Err(error) => {
+                    self.status_message = format!("Could not create solution file: {error}");
+                    return None;
+                }
             }
         };
 
-        self.persist_session(&problem, Some(&solution_path));
+        self.persist_session(
+            &problem,
+            solution_path.exists().then_some(solution_path.as_path()),
+        );
         let url = problem.url.clone();
         self.status_message = format!(
-            "{} {} — {}",
+            "{} {} — {}{}",
             if already_existed {
                 "Reopened"
-            } else {
+            } else if self.config.auto_create_files {
                 "Started"
+            } else {
+                "Selected (file not created)"
             },
             problem.id,
-            solution_path.display()
+            solution_path.display(),
+            if self.config.auto_create_files || already_existed {
+                ""
+            } else {
+                " — enable Auto Create Files in Config to create it automatically"
+            }
         );
         Some(StartedProblem {
             problem,
@@ -1751,14 +1827,31 @@ impl App {
                     .cloned()
                     .unwrap_or_default(),
             ),
+            (
+                "NOI Weighting",
+                if self.config.practice_noi_weighted {
+                    "on".to_string()
+                } else {
+                    "off".to_string()
+                },
+            ),
+            (
+                "Auto Create Files",
+                if self.config.auto_create_files {
+                    "on".to_string()
+                } else {
+                    "off".to_string()
+                },
+            ),
         ]
     }
 
     /// True if the currently-selected config field is a "pick" field that
     /// cycles on Enter rather than being free-text edited.
     pub fn config_field_is_cycle(&self) -> bool {
-        // Default Language (1), Theme (2), and Problem Tags (6) are pick/toggle fields.
-        self.config_selected == 1 || self.config_selected == 2 || self.config_selected == 6
+        // Default Language (1), Theme (2), Problem Tags (6), and the two
+        // weighting/file-creation preferences are pick/toggle fields.
+        matches!(self.config_selected, 1 | 2 | 6 | 10 | 11)
     }
 
     /// Advance the selected cycle field to its next preset value.
@@ -1777,8 +1870,48 @@ impl App {
                 self.config.show_problem_tags = !self.config.show_problem_tags;
                 let _ = self.config.save();
             }
+            10 => {
+                self.toggle_noi_weighting();
+            }
+            11 => self.toggle_auto_create_files(),
             _ => {}
         }
+    }
+
+    pub fn toggle_auto_create_files(&mut self) {
+        self.config.auto_create_files = !self.config.auto_create_files;
+        self.status_message = match self.config.save() {
+            Ok(()) => format!(
+                "Automatic solution-file creation {}",
+                if self.config.auto_create_files {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            Err(error) => format!("File-creation setting changed but could not be saved: {error}"),
+        };
+    }
+
+    /// Toggle the Singapore NOI / IOI Syllabus weighting used by Practice and
+    /// save the preference immediately.
+    pub fn toggle_noi_weighting(&mut self) {
+        self.config.practice_noi_weighted = !self.config.practice_noi_weighted;
+        self.practice_selected = 0;
+        self.compute_practice();
+        self.status_message = match self.config.save() {
+            Ok(()) => format!(
+                "NOI weighting {}",
+                if self.config.practice_noi_weighted {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            Err(error) => format!(
+                "NOI weighting changed but could not be saved: {error}"
+            ),
+        };
     }
 
     pub fn start_config_edit(&mut self) {
@@ -2448,6 +2581,44 @@ mod tests {
     }
 
     #[test]
+    fn problem_platform_filter_cycles_backwards_in_reverse_order() {
+        let mut filter = PlatformFilter::All;
+        filter = filter.previous();
+        assert_eq!(filter, PlatformFilter::Single(Platform::AtCoder));
+        filter = filter.previous();
+        assert_eq!(filter, PlatformFilter::Single(Platform::Cses));
+        filter = filter.previous();
+        assert_eq!(filter, PlatformFilter::Single(Platform::Codeforces));
+        assert_eq!(filter.previous(), PlatformFilter::All);
+    }
+
+    #[test]
+    fn practice_platform_filter_cycles_forward_and_backward() {
+        let mut app = App::new(Config::default());
+
+        app.practice_cycle_platform(1);
+        assert_eq!(
+            app.practice_platform_filter,
+            PlatformFilter::Single(Platform::Codeforces)
+        );
+        app.practice_cycle_platform(1);
+        assert_eq!(
+            app.practice_platform_filter,
+            PlatformFilter::Single(Platform::Cses)
+        );
+        app.practice_cycle_platform(1);
+        assert_eq!(
+            app.practice_platform_filter,
+            PlatformFilter::Single(Platform::AtCoder)
+        );
+        app.practice_cycle_platform(-1);
+        assert_eq!(
+            app.practice_platform_filter,
+            PlatformFilter::Single(Platform::Cses)
+        );
+    }
+
+    #[test]
     fn rejects_unrelated_url() {
         assert!(parse_problem_url("https://example.com/foo/bar").is_none());
     }
@@ -2488,6 +2659,62 @@ mod tests {
         ];
 
         assert_eq!(app.current_streak(), 2);
+    }
+
+    #[test]
+    fn problem_tag_filter_matches_ai_tag_aliases() {
+        let mut app = App::new(Config::default());
+        app.problems = vec![
+            Problem {
+                platform: Platform::AtCoder,
+                id: "abc300_f".into(),
+                name: "F".into(),
+                url: "https://atcoder.jp/contests/abc300/tasks/abc300_f".into(),
+                rating: Some(1400),
+                tags: vec!["graph theory".into(), "shortest path".into()],
+                category: Some("abc".into()),
+                solved_count: Some(50),
+                status: SolveStatus::Unsolved,
+            },
+            Problem {
+                platform: Platform::Codeforces,
+                id: "10A".into(),
+                name: "A".into(),
+                url: "https://codeforces.com/problemset/problem/10/A".into(),
+                rating: Some(1200),
+                tags: vec!["dp".into()],
+                category: None,
+                solved_count: Some(50),
+                status: SolveStatus::Unsolved,
+            },
+        ];
+        app.tag_filter = Some("graphs".into());
+        app.apply_filters();
+
+        assert_eq!(app.filtered_problems.len(), 1);
+        assert_eq!(app.filtered_problems[0].id, "abc300_f");
+    }
+
+    #[test]
+    fn practice_tag_suggestions_use_canonical_topics() {
+        let mut app = App::new(Config::default());
+        app.problems.push(Problem {
+            platform: Platform::AtCoder,
+            id: "abc300_f".into(),
+            name: "F".into(),
+            url: "https://atcoder.jp/contests/abc300/tasks/abc300_f".into(),
+            rating: Some(1400),
+            tags: vec!["graph theory".into()],
+            category: Some("abc".into()),
+            solved_count: None,
+            status: SolveStatus::Unsolved,
+        });
+        app.practice_include_buf = "gr".into();
+
+        assert_eq!(
+            app.practice_tag_suggestions(),
+            vec!["graphs".to_string()]
+        );
     }
 
     #[test]
@@ -2579,5 +2806,57 @@ mod tests {
         app.config_selected = 8;
         app.start_config_edit();
         assert_eq!(app.config_edit_buf, "0");
+    }
+
+    #[test]
+    fn noi_weighting_is_available_in_settings() {
+        let mut app = App::new(Config::default());
+        let fields = app.config_fields();
+        let (label, value) = &fields[10];
+        assert_eq!(*label, "NOI Weighting");
+        assert_eq!(value, "on");
+
+        app.config_selected = 10;
+        assert!(app.config_field_is_cycle());
+    }
+
+    #[test]
+    fn auto_create_files_is_available_as_a_config_toggle() {
+        let mut app = App::new(Config::default());
+        let fields = app.config_fields();
+        let (label, value) = &fields[11];
+        assert_eq!(*label, "Auto Create Files");
+        assert_eq!(value, "on");
+
+        app.config_selected = 11;
+        assert!(app.config_field_is_cycle());
+    }
+
+    #[test]
+    fn practice_mode_switches_reuse_cached_index() {
+        let mut app = App::new(Config::default());
+        app.problems.push(Problem {
+            platform: Platform::Codeforces,
+            id: "1A".into(),
+            name: "Problem".into(),
+            url: "https://codeforces.com/problemset/problem/1/A".into(),
+            rating: Some(1200),
+            tags: vec!["dp".into()],
+            category: None,
+            solved_count: None,
+            status: SolveStatus::Unsolved,
+        });
+        app.compute_practice();
+        assert!(app.practice_index.is_some());
+
+        app.practice_cycle_mode(1);
+        assert!(app.practice_index.is_some());
+        assert_eq!(
+            app.practice.as_ref().expect("practice report").summary.mode,
+            practice::Mode::Weakness
+        );
+
+        app.invalidate_practice();
+        assert!(app.practice_index.is_none());
     }
 }

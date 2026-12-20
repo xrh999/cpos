@@ -42,7 +42,7 @@ If something isn’t listed here, open a [GitHub issue](https://github.com/Soham
 
 ### Windows: `"Hello".exe` or Python `Invalid argument` / quotes in the path
 
-**What it means:** CPOS was wrapping compile/run paths in extra quotes. MinGW then tried to create a file literally named `"Hello".exe`, and Python looked for a mangled path under `.cpos-vscode\build\`.
+**What it means:** CPOS was wrapping compile/run paths in extra quotes. MinGW then tried to create a file literally named `"Hello".exe`, and Python looked for a mangled path under `~/.config/cpos/build/`.
 
 **Fix:** Update to VS Code extension **0.3.23+**.
 
@@ -73,7 +73,7 @@ CPOS auto-detects Homebrew’s `g++-14`, `g++-15`, etc. when the GUI app’s PAT
 
 ### Custom compiler or flags
 
-Sync with the terminal app via `~/Library/Application Support/cpos/config.toml` (macOS) or `%APPDATA%\cpos\config.toml` (Windows), or set `cpos.compileCommands` in VS Code settings.
+Sync with the terminal app via `~/.config/cpos/config.toml` (or `$XDG_CONFIG_HOME/cpos/config.toml` when set) on every platform, or set `cpos.compileCommands` in VS Code settings.
 
 ---
 
@@ -233,11 +233,26 @@ where link.exe       # should find Visual Studio's linker
 
 ### Config location
 
-| OS | Path |
-| --- | --- |
-| macOS | `~/Library/Application Support/cpos/config.toml` |
-| Windows | `%APPDATA%\cpos\config.toml` |
-| Linux | `~/.config/cpos/config.toml` |
+All platforms use `~/.config/cpos/config.toml` (or `$XDG_CONFIG_HOME/cpos/config.toml` when `XDG_CONFIG_HOME` is set). All other CPOS user files — templates, SQLite cache, CSES progress, AtCoder cache, sessions, and VS Code samples/problem metadata/build artifacts — live in the same `~/.config/cpos/` directory. Legacy platform directories and `~/.cpos-vscode/` are migrated automatically at startup, leaving conflicting files untouched.
+
+### Captures do not create solution files
+
+Automatic solution-file creation is controlled by **Auto Create Files** in the
+TUI's Config tab. It is on by default and the same setting is used by the VS Code
+capture flow. When disabled, CPOS still saves captured problem metadata and
+samples, but does not create a new source file. Existing solution files can
+still open normally. Turn the setting back on for the usual create-and-open
+behavior.
+
+### Practice recommendations look unexpected
+
+Use `p` / `P` on the Practice tab to check or change its platform filter
+(All → Codeforces → CSES → AtCoder). Singapore NOI / IOI Syllabus weighting is
+enabled by default and can be toggled with `n`; it changes ranking, not which
+problems are eligible. AtCoder uses its own rating when available and a
+Codeforces-to-AtCoder conversion when it is not; when both exist, a substantially
+higher converted Codeforces rating can raise the recommendation level. These
+conversions are heuristics rather than official rating equivalences.
 
 ### Windows: the TUI shows garbled / Cyrillic ("Russian") text
 

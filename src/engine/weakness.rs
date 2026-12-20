@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::data::models::*;
+use crate::engine::noi;
 
 pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Vec<TagStats> {
     let mut tag_solved: HashMap<String, Vec<u32>> = HashMap::new();
@@ -22,7 +23,7 @@ pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Ve
         let is_solved = solved_problems.contains_key(&key);
 
         for tag in &sub.tags {
-            let tag_lower = tag.to_lowercase();
+            let tag_lower = noi::canonical_topic(tag);
             if is_solved {
                 if let Some(rating) = sub.rating {
                     tag_solved.entry(tag_lower.clone()).or_default().push(rating);
@@ -40,7 +41,7 @@ pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Ve
 
     for prob in problems {
         for tag in &prob.tags {
-            let tag_lower = tag.to_lowercase();
+            let tag_lower = noi::canonical_topic(tag);
             let entry = all_tags.entry(tag_lower).or_insert((0, 0, 0, Vec::new()));
             entry.2 += 1;
         }
@@ -49,7 +50,7 @@ pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Ve
     for sub in submissions {
         let key = format!("{:?}:{}", sub.platform, sub.problem_id);
         for tag in &sub.tags {
-            let tag_lower = tag.to_lowercase();
+            let tag_lower = noi::canonical_topic(tag);
             let entry = all_tags.entry(tag_lower).or_insert((0, 0, 0, Vec::new()));
             if solved_problems.contains_key(&key) {
                 entry.0 = entry.0.max(1);
@@ -68,7 +69,7 @@ pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Ve
     for sub in submissions {
         let key = format!("{:?}:{}", sub.platform, sub.problem_id);
         for tag in &sub.tags {
-            let tag_lower = tag.to_lowercase();
+            let tag_lower = noi::canonical_topic(tag);
             if solved_problems.contains_key(&key) {
                 solved_per_tag
                     .entry(tag_lower.clone())
@@ -86,12 +87,12 @@ pub fn compute_tag_stats(submissions: &[Submission], problems: &[Problem]) -> Ve
     let mut all_tag_names: std::collections::HashSet<String> = std::collections::HashSet::new();
     for prob in problems {
         for tag in &prob.tags {
-            all_tag_names.insert(tag.to_lowercase());
+            all_tag_names.insert(noi::canonical_topic(tag));
         }
     }
     for sub in submissions {
         for tag in &sub.tags {
-            all_tag_names.insert(tag.to_lowercase());
+            all_tag_names.insert(noi::canonical_topic(tag));
         }
     }
 

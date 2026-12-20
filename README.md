@@ -3,7 +3,7 @@
 <p align="center"><b>Competitive Programming Operating System</b></p>
 
 <p align="center">
-Open a problem in your browser. CPOS creates the file, loads the samples, and lets you run and submit — without copy-pasting anything.
+Open a problem in your browser. CPOS can create the solution file, loads the samples, and lets you run and submit — without copy-pasting anything.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@ Open a problem in your browser. CPOS creates the file, loads the samples, and le
   </a>
 </p>
 
-<p align="center"><sub>Capture a problem · auto-create your file · run samples · submit from VS Code</sub></p>
+<p align="center"><sub>Capture a problem · auto-create your file by default · run samples · submit from VS Code</sub></p>
 
 ---
 
@@ -67,23 +67,24 @@ Prebuilt binaries — no Rust toolchain needed. No package manager? See the [ins
 Then:
 
 1. Open a folder in VS Code.
-2. Visit any Codeforces / CSES / AtCoder problem — a solution file appears with the samples attached.
+2. Visit any Codeforces / CSES / AtCoder problem — by default, a solution file appears with the samples attached.
 3. Write your solution, hit **Run All**, then **Submit**. Done.
 
 ## Features
 
-- **Auto file creation & sample capture** — open a problem, get a ready-to-edit file with its tests
+- **Optional auto file creation & sample capture** — open a problem to capture its tests; turn automatic solution-file creation on or off in the TUI Config tab (on by default)
 - **Run & submit** — compile and diff samples locally; submit autofills the judge form in your browser
 - **Statements everywhere** — the full captured statement renders in VS Code and inside the terminal (LaTeX and diagrams included)
 - **Sample visualizer** — auto-detects what a sample input is (graph, tree, grid, intervals, permutation, …) and draws it, with an execution trace player that animates your own code on the drawing
-- **Practice engine** — a per-tag skill model scores unsolved problems across seven modes (auto, weakness, push, refresh, upsolve, explore, and plan), with human-readable reasons and persistent include/exclude tag filters
+- **Practice engine** — a per-tag skill model scores unsolved problems across seven modes (auto, weakness, push, refresh, upsolve, explore, and plan), with a platform filter, human-readable reasons, and persistent include/exclude tag filters
+- **Singapore NOI guidance** — optional recommendation weighting uses a curated historical Singapore NOI task index and official IOI Syllabus topic priorities; enabled by default and toggleable with `n` in Practice or `practice_noi_weighted` in Config
 - **Goal plans** — set a rating goal, get topic readiness and an ordered problem plan to reach it
 - **Multi-platform practice and progress** — browse Codeforces, CSES, and AtCoder problems; track AtCoder ratings and combine available activity into one streak
 - **Analytics** — Codeforces and AtCoder rating history, topic breakdown, activity heatmap, and streaks
 - **Contests** — upcoming and running Codeforces contests with countdowns
-- **Shared templates** — per-language templates used by VS Code, the terminal, and the browser editor alike
+- **Shared config and templates** — settings, templates, cache, progress, and other CPOS data live together in `~/.config/cpos/` (or `$XDG_CONFIG_HOME/cpos/`); templates are shared by VS Code, the terminal, and the browser editor
 
-**Platform notes:** AtCoder uses its own rating scale, rating history, contest dates, and contest-series categories; it does not provide consistent topic tags in CPOS's metadata source. CSES problems are searchable and their categories and progress are available, but CPOS has no reliable per-problem CSES rating, so CSES is excluded from rating-based recommendations and the goal-based Plan. CSES does not expose a public per-user submission history: the first progress sync is a baseline, and only progress newly observed on later syncs can be dated for streaks. See [CSES progress troubleshooting](TROUBLESHOOTING.md#cses-progress-not-syncing) for setup details.
+**Platform notes:** AtCoder has its own rating scale, rating history, contest dates, contest-series categories, and AI-tagged topic metadata. AtCoder recommendations use your AtCoder rating when available; without one, CF ratings of at least 1000 convert to AtCoder scale as `1.28 × (CF − 750)`. When both ratings exist, a CF rating at least 300 points above the AtCoder rating converted to CF scale (`0.78 × AC + 750`, for AC ≥ 400) is converted back and used as the higher target. The conversion is a recommendation heuristic, not an official equivalence. CSES problems are searchable and their categories and progress are available, but CPOS has no reliable per-problem CSES rating, so CSES is excluded from rating-based recommendations and the goal-based Plan. CSES does not expose a public per-user submission history: the first progress sync is a baseline, and only progress newly observed on later syncs can be dated for streaks. See [CSES progress troubleshooting](TROUBLESHOOTING.md#cses-progress-not-syncing) for setup details.
 
 ## Documentation
 

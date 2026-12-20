@@ -12,8 +12,10 @@
 //!   to the target rating while front-loading their weakest relevant topics.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use crate::data::models::*;
+use crate::engine::noi;
 
 /// Codeforces rank milestones as `(entry rating, rank name)`, ascending.
 /// Used both for the goal selector and to name a rating.
@@ -159,11 +161,20 @@ pub struct TargetPlan {
 /// The rating a topic becomes essential at, if it's a tracked core topic.
 /// Returns `None` for tags outside the curriculum (obscure/secondary tags).
 pub fn topic_essential(tag: &str) -> Option<u32> {
-    let lower = tag.to_lowercase();
-    CURRICULUM
-        .iter()
-        .find(|(name, _)| *name == lower)
-        .map(|(_, rating)| *rating)
+    let canonical = noi::canonical_topic(tag);
+    topic_essential_canonical(&canonical)
+}
+
+/// Like [`topic_essential`] for a tag already normalised with
+/// [`noi::canonical_topic`]. Hot-path callers (Practice scoring) use this to
+/// skip repeated allocation and alias lookups.
+pub fn topic_essential_canonical(tag: &str) -> Option<u32> {
+    curriculum_ratings().get(tag).copied()
+}
+
+fn curriculum_ratings() -> &'static HashMap<&'static str, u32> {
+    static RATINGS: OnceLock<HashMap<&'static str, u32>> = OnceLock::new();
+    RATINGS.get_or_init(|| CURRICULUM.iter().copied().collect())
 }
 
 /// Clamp a free-entered goal to the supported range.
@@ -218,6 +229,24 @@ pub fn analyze_target(
     all_problems: &[Problem],
     user_rating: Option<u32>,
     target_rating: u32,
+) -> TargetPlan {
+    analyze_target_weighted(
+        submissions,
+        all_problems,
+        user_rating,
+        target_rating,
+        true,
+    )
+}
+
+/// Like [`analyze_target`], optionally disabling Singapore NOI / IOI Syllabus
+/// topic weighting in the readiness and plan ranking.
+pub fn analyze_target_weighted(
+    submissions: &[Submission],
+    all_problems: &[Problem],
+    user_rating: Option<u32>,
+    target_rating: u32,
+    noi_weighted: bool,
 ) -> TargetPlan {
     let target = clamp_target(target_rating);
 
@@ -300,9 +329,15 @@ pub fn analyze_target(
             Readiness::Ready
         };
 
-        // Topics whose essential band sits near the target matter most.
-        let relevance =
-            (1.0 - (target as f64 - essential as f64).abs() / 900.0).clamp(0.1, 1.0);
+        // Topics whose essential band sits near the target matter most. When
+        // enabled, a Singapore NOI / IOI Syllabus relevance multiplier makes
+        // historical NOI core skills outrank niche or excluded techniques.
+        let relevance = (1.0 - (target as f64 - essential as f64).abs() / 900.0).clamp(0.1, 1.0)
+            * if noi_weighted {
+                0.55 + 0.45 * noi::topic_priority(topic)
+            } else {
+                1.0
+            };
         let status_mult = match status {
             Readiness::Untouched => 1.0,
             Readiness::Gap => 0.9,
@@ -440,7 +475,7 @@ fn build_steps(
             let mut best_pri = 0.0_f64;
             let mut best_topic = String::new();
             for tag in &p.tags {
-                let tl = tag.to_lowercase();
+                let tl = noi::canonical_topic(tag);
                 if let Some(&pri) = topic_priority.get(&tl) {
                     if pri > best_pri {
                         best_pri = pri;
@@ -533,7 +568,7 @@ fn build_step_reason(stage: &str, topic: &str, band: u32, is_focus: bool) -> Str
 }
 
 fn lower_tags(tags: &[String]) -> Vec<String> {
-    tags.iter().map(|t| t.to_lowercase()).collect()
+    noi::canonical_tags(tags)
 }
 
 fn problem_key(problem: &Problem) -> String {
@@ -599,6 +634,14 @@ mod tests {
         assert_eq!(rank_name(1200), "Pupil");
         assert_eq!(rank_name(1650), "Expert");
         assert_eq!(rank_name(2100), "Master");
+    }
+
+    #[test]
+    fn topic_essential_accepts_ai_tag_aliases() {
+        assert_eq!(topic_essential("graph theory"), Some(1600));
+        assert_eq!(topic_essential("segment tree"), Some(1700));
+        assert_eq!(topic_essential("shortest path"), Some(1800));
+        assert_eq!(topic_essential("fft"), Some(2400));
     }
 
     #[test]

@@ -69,6 +69,7 @@ async fn run_tui() -> Result<()> {
         return Ok(());
     }
 
+    Config::migrate_legacy_files();
     let config = Config::load()?;
     let mut app = App::new(config);
 
@@ -550,7 +551,13 @@ fn drain_captures(app: &mut App) -> bool {
                 }
 
                 let _ = app.start_problem_from_capture(problem.clone());
-                app.persist_session(&problem, external.as_deref().map(Path::new));
+                app.persist_session(
+                    &problem,
+                    external
+                        .as_deref()
+                        .map(Path::new)
+                        .filter(|path| path.exists()),
+                );
             }
             CaptureMsg::CsesProgress(progress) => {
                 let progress = CsesProgress {
@@ -574,6 +581,7 @@ fn drain_captures(app: &mut App) -> bool {
                     app.submissions
                         .sort_by(|a, b| b.submitted_at.cmp(&a.submitted_at));
                     app.compute_analytics();
+                    app.invalidate_practice();
                     app.compute_practice();
                 }
                 app.cses_solved = progress.solved.into_iter().collect();
@@ -713,7 +721,9 @@ fn launch_started(
     app.aux_rx = Some(rx);
     let config = app.config.clone();
     tokio::spawn(app::fetch_samples_task(problem, config, tx));
-    open_in_editor(app.config.editor.as_deref(), &solution_path, Some(terminal));
+    if solution_path.exists() {
+        open_in_editor(app.config.editor.as_deref(), &solution_path, Some(terminal));
+    }
     // OS launchers and GUI editors should not write to our terminal, but some
     // terminal/desktop combinations still disturb the alternate-screen frame.
     // Force the next draw to repaint from a clean slate.
@@ -1114,8 +1124,13 @@ fn handle_practice_input(
         // Cycle the engine mode (auto/weakness/push/refresh/redeem/explore/plan).
         KeyCode::Char('m') | KeyCode::Tab => app.practice_cycle_mode(1),
         KeyCode::Char('M') => app.practice_cycle_mode(-1),
+        // Cycle the platform filter in Problems tab order; Shift+P reverses it.
+        KeyCode::Char('p') => app.practice_cycle_platform(1),
+        KeyCode::Char('P') => app.practice_cycle_platform(-1),
         // Freshness floor: any → last 2y → last 4y.
         KeyCode::Char('y') => app.practice_cycle_year(),
+        // Toggle Singapore NOI / IOI Syllabus weighting on/off.
+        KeyCode::Char('n') => app.toggle_noi_weighting(),
         KeyCode::Char('f') => app.open_practice_filters(),
         KeyCode::Enter | KeyCode::Char('o') => {
             if let Some(sp) = app.start_practice_selected() {

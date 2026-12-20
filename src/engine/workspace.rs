@@ -424,7 +424,14 @@ fn session_path() -> PathBuf {
     Config::data_dir().join("last-session.json")
 }
 
+/// Legacy VS Code data now shares the main CPOS config/data directory. Kept as
+/// a helper for callers that read extension-written files such as
+/// `last-problem.json`.
 pub fn vscode_dir() -> PathBuf {
+    Config::data_dir()
+}
+
+fn legacy_vscode_dir() -> PathBuf {
     dirs::home_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(".cpos-vscode")
@@ -453,9 +460,11 @@ pub fn load_latest_session() -> Option<(Problem, Option<PathBuf>, String, Option
         candidates.push(session_tuple(s));
     }
 
-    let vscode_last = vscode_dir().join("last-problem.json");
-    if let Some(s) = read_session_file(&vscode_last) {
-        candidates.push(session_tuple(s));
+    for dir in [vscode_dir(), legacy_vscode_dir()] {
+        let last = dir.join("last-problem.json");
+        if let Some(s) = read_session_file(&last) {
+            candidates.push(session_tuple(s));
+        }
     }
 
     candidates

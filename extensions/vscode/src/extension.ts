@@ -1785,9 +1785,8 @@ async function saveCsesProgress(progress: CsesProgress): Promise<void> {
   const json = JSON.stringify(progress, null, 2);
   const dir = dataDir();
   await fs.mkdir(dir, { recursive: true });
-  // Keep the VS Code and TUI spellings side-by-side in the shared CPOS dir.
-  await fs.writeFile(path.join(dir, "cses-progress.json"), json, "utf8");
   await fs.writeFile(path.join(dir, "cses_progress.json"), json, "utf8");
+  await fs.rm(path.join(dir, "cses-progress.json"), { force: true });
 }
 
 async function runTests(indices?: number[]): Promise<void> {

@@ -54,10 +54,14 @@ fn cses_progress_path() -> PathBuf {
     Config::data_dir().join("cses_progress.json")
 }
 
+fn legacy_cses_progress_path() -> PathBuf {
+    Config::data_dir().join("cses-progress.json")
+}
+
 fn cses_progress_candidates() -> Vec<PathBuf> {
     let mut candidates = vec![
         cses_progress_path(),
-        Config::data_dir().join("cses-progress.json"),
+        legacy_cses_progress_path(),
     ];
     if let Some(home) = dirs::home_dir() {
         candidates.push(home.join(".cpos-vscode").join("cses-progress.json"));
@@ -85,9 +89,9 @@ pub fn save_cses_progress(p: &CsesProgress) {
     let dir = Config::data_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(s) = serde_json::to_string_pretty(p) {
-        // Keep the TUI and VS Code spellings together in the shared CPOS dir.
-        let _ = std::fs::write(cses_progress_path(), &s);
-        let _ = std::fs::write(dir.join("cses-progress.json"), s);
+        if std::fs::write(cses_progress_path(), s).is_ok() {
+            let _ = std::fs::remove_file(legacy_cses_progress_path());
+        }
     }
 }
 

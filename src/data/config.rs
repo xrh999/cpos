@@ -5,6 +5,14 @@ use std::path::PathBuf;
 
 pub const MAX_PRACTICE_DIFFICULTY_OFFSET: u32 = 700;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PracticeTagMatch {
+    And,
+    #[default]
+    Or,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub handles: HashMap<String, String>,
@@ -40,6 +48,15 @@ pub struct Config {
     /// Practice recommendations.
     #[serde(default)]
     pub practice_difficulty_offset: u32,
+    /// Tags that Practice recommendations must include.
+    #[serde(default)]
+    pub practice_include_tags: Vec<String>,
+    /// Tags that Practice recommendations must exclude.
+    #[serde(default)]
+    pub practice_exclude_tags: Vec<String>,
+    /// Whether all included tags or any included tag must match.
+    #[serde(default)]
+    pub practice_tag_match: PracticeTagMatch,
 }
 
 fn default_theme() -> String {
@@ -106,6 +123,9 @@ impl Default for Config {
             show_problem_tags: default_show_problem_tags(),
             practice_goal_rating: None,
             practice_difficulty_offset: 0,
+            practice_include_tags: Vec::new(),
+            practice_exclude_tags: Vec::new(),
+            practice_tag_match: PracticeTagMatch::Or,
         }
     }
 }
@@ -341,5 +361,38 @@ mod tests {
         let restored: Config = toml::from_str(&serialized).unwrap();
 
         assert_eq!(restored.practice_difficulty_offset, 250);
+    }
+
+    #[test]
+    fn practice_tag_filters_round_trip() {
+        let config = Config {
+            practice_include_tags: vec!["dp".into(), "graphs".into()],
+            practice_exclude_tags: vec!["math".into()],
+            practice_tag_match: PracticeTagMatch::And,
+            ..Config::default()
+        };
+        let serialized = toml::to_string(&config).unwrap();
+        let restored: Config = toml::from_str(&serialized).unwrap();
+
+        assert_eq!(restored.practice_include_tags, vec!["dp", "graphs"]);
+        assert_eq!(restored.practice_exclude_tags, vec!["math"]);
+        assert_eq!(restored.practice_tag_match, PracticeTagMatch::And);
+    }
+
+    #[test]
+    fn missing_practice_tag_filters_default_to_empty_or() {
+        let serialized = toml::to_string(&Config::default()).unwrap();
+        let previous_config = serialized
+            .lines()
+            .filter(|line| !line.starts_with("practice_include_tags ="))
+            .filter(|line| !line.starts_with("practice_exclude_tags ="))
+            .filter(|line| !line.starts_with("practice_tag_match ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let config: Config = toml::from_str(&previous_config).unwrap();
+        assert!(config.practice_include_tags.is_empty());
+        assert!(config.practice_exclude_tags.is_empty());
+        assert_eq!(config.practice_tag_match, PracticeTagMatch::Or);
     }
 }

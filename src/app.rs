@@ -458,6 +458,12 @@ pub enum TemplateInput {
 impl App {
     pub fn new(config: Config) -> Self {
         let theme = Theme::from_name(&config.theme);
+        let practice_tags = config.practice_include_tags.clone();
+        let practice_exclude_tags = config.practice_exclude_tags.clone();
+        let practice_tag_match = match config.practice_tag_match {
+            crate::data::config::PracticeTagMatch::And => practice::TagMatch::And,
+            crate::data::config::PracticeTagMatch::Or => practice::TagMatch::Or,
+        };
         let target_rating = config
             .practice_goal_rating
             .unwrap_or_else(|| crate::engine::target::next_milestone_above(1200));
@@ -497,10 +503,10 @@ impl App {
             practice: None,
             practice_selected: 0,
             practice_mode: practice::Mode::Auto,
-            practice_tags: Vec::new(),
-            practice_exclude_tags: Vec::new(),
-            practice_tag_match: practice::TagMatch::Or,
-            practice_filter_match: practice::TagMatch::Or,
+            practice_tags,
+            practice_exclude_tags,
+            practice_tag_match,
+            practice_filter_match: practice_tag_match,
             practice_min_year: None,
             practice_filter_open: false,
             practice_filter_field: PracticeFilterField::Include,
@@ -824,9 +830,19 @@ impl App {
         self.practice_tags = parse(&self.practice_include_buf);
         self.practice_exclude_tags = parse(&self.practice_exclude_buf);
         self.practice_tag_match = self.practice_filter_match;
+        self.config.practice_include_tags = self.practice_tags.clone();
+        self.config.practice_exclude_tags = self.practice_exclude_tags.clone();
+        self.config.practice_tag_match = match self.practice_tag_match {
+            practice::TagMatch::And => crate::data::config::PracticeTagMatch::And,
+            practice::TagMatch::Or => crate::data::config::PracticeTagMatch::Or,
+        };
         self.practice_filter_open = false;
         self.practice_selected = 0;
         self.compute_practice();
+        self.status_message = match self.config.save() {
+            Ok(()) => "Practice filters saved".to_string(),
+            Err(error) => format!("Filters applied but could not be saved: {error}"),
+        };
     }
 
     pub fn practice_filter_text(&self) -> &str {

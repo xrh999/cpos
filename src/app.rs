@@ -292,11 +292,10 @@ impl Tab {
     }
 }
 
-/// Which text field the Practice tab is currently capturing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PracticeInput {
-    None,
-    Tags,
+pub enum PracticeFilterField {
+    Include,
+    Exclude,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -383,9 +382,14 @@ pub struct App {
     pub practice_selected: usize,
     pub practice_mode: practice::Mode,
     pub practice_tags: Vec<String>,
+    pub practice_exclude_tags: Vec<String>,
+    pub practice_tag_match: practice::TagMatch,
+    pub practice_filter_match: practice::TagMatch,
     pub practice_min_year: Option<i32>,
-    pub practice_input: PracticeInput,
-    pub practice_input_buf: String,
+    pub practice_filter_open: bool,
+    pub practice_filter_field: PracticeFilterField,
+    pub practice_include_buf: String,
+    pub practice_exclude_buf: String,
 
     // Goal rating shared by the Practice header and the plan mode.
     pub target_rating: u32,
@@ -494,9 +498,14 @@ impl App {
             practice_selected: 0,
             practice_mode: practice::Mode::Auto,
             practice_tags: Vec::new(),
+            practice_exclude_tags: Vec::new(),
+            practice_tag_match: practice::TagMatch::Or,
+            practice_filter_match: practice::TagMatch::Or,
             practice_min_year: None,
-            practice_input: PracticeInput::None,
-            practice_input_buf: String::new(),
+            practice_filter_open: false,
+            practice_filter_field: PracticeFilterField::Include,
+            practice_include_buf: String::new(),
+            practice_exclude_buf: String::new(),
             target_rating,
             contests: Vec::new(),
             contest_selected: 0,
@@ -752,6 +761,8 @@ impl App {
         let query = practice::PracticeQuery {
             mode: self.practice_mode,
             tags: self.practice_tags.clone(),
+            exclude_tags: self.practice_exclude_tags.clone(),
+            tag_match: self.practice_tag_match,
             min_year: self.practice_min_year,
             goal: Some(self.target_rating),
             difficulty_offset: self.config.practice_difficulty_offset,
@@ -794,23 +805,81 @@ impl App {
         self.compute_practice();
     }
 
-    /// Commit the text typed into the Practice tab's tag filter.
-    pub fn apply_practice_input(&mut self) {
-        match self.practice_input {
-            PracticeInput::Tags => {
-                self.practice_tags = self
-                    .practice_input_buf
-                    .split(',')
-                    .map(|t| t.trim().to_lowercase())
-                    .filter(|t| !t.is_empty())
-                    .collect();
-                self.practice_selected = 0;
-                self.compute_practice();
-            }
-            PracticeInput::None => {}
+    pub fn open_practice_filters(&mut self) {
+        self.practice_include_buf = self.practice_tags.join(", ");
+        self.practice_exclude_buf = self.practice_exclude_tags.join(", ");
+        self.practice_filter_match = self.practice_tag_match;
+        self.practice_filter_field = PracticeFilterField::Include;
+        self.practice_filter_open = true;
+    }
+
+    pub fn apply_practice_filters(&mut self) {
+        let parse = |value: &str| {
+            value
+                .split(',')
+                .map(|tag| tag.trim().to_lowercase())
+                .filter(|tag| !tag.is_empty())
+                .collect()
+        };
+        self.practice_tags = parse(&self.practice_include_buf);
+        self.practice_exclude_tags = parse(&self.practice_exclude_buf);
+        self.practice_tag_match = self.practice_filter_match;
+        self.practice_filter_open = false;
+        self.practice_selected = 0;
+        self.compute_practice();
+    }
+
+    pub fn practice_filter_text(&self) -> &str {
+        match self.practice_filter_field {
+            PracticeFilterField::Include => &self.practice_include_buf,
+            PracticeFilterField::Exclude => &self.practice_exclude_buf,
         }
-        self.practice_input = PracticeInput::None;
-        self.practice_input_buf.clear();
+    }
+
+    pub fn practice_filter_text_mut(&mut self) -> &mut String {
+        match self.practice_filter_field {
+            PracticeFilterField::Include => &mut self.practice_include_buf,
+            PracticeFilterField::Exclude => &mut self.practice_exclude_buf,
+        }
+    }
+
+    pub fn practice_tag_suggestions(&self) -> Vec<String> {
+        let query = self
+            .practice_filter_text()
+            .rsplit(',')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_lowercase();
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let mut tags: Vec<String> = self
+            .problems
+            .iter()
+            .flat_map(|problem| problem.tags.iter())
+            .map(|tag| tag.to_lowercase())
+            .filter(|tag| tag.starts_with(&query) && tag != &query)
+            .collect();
+        tags.sort();
+        tags.dedup();
+        tags.truncate(6);
+        tags
+    }
+
+    pub fn complete_practice_tag(&mut self) -> bool {
+        let suggestion = self.practice_tag_suggestions().into_iter().next();
+        if let Some(suggestion) = suggestion {
+            let text = self.practice_filter_text_mut();
+            if let Some((prefix, _)) = text.rsplit_once(',') {
+                *text = format!("{prefix}, {suggestion}, ");
+            } else {
+                *text = format!("{suggestion}, ");
+            }
+            true
+        } else {
+            false
+        }
     }
 
     pub fn practice_scroll_down(&mut self) {
@@ -940,6 +1009,14 @@ impl App {
             }
         }
         streak
+    }
+
+    pub fn has_activity_today(&self) -> bool {
+        let today = chrono::Local::now().date_naive();
+        self.submissions.iter().any(|s| {
+            s.verdict != Verdict::Skipped
+                && s.submitted_at.with_timezone(&chrono::Local).date_naive() == today
+        })
     }
 
     pub fn solved_count(&self) -> usize {
@@ -2175,6 +2252,48 @@ mod tests {
         ));
 
         assert_eq!(app.current_streak(), 10);
+    }
+
+    #[test]
+    fn practice_tag_suggestions_match_the_current_prefix() {
+        let mut app = App::new(Config::default());
+        app.problems.push(Problem {
+            platform: Platform::Codeforces,
+            id: "1A".into(),
+            name: "Problem".into(),
+            url: "https://codeforces.com/problemset/problem/1/A".into(),
+            rating: Some(1200),
+            tags: vec!["graphs".into(), "greedy".into()],
+            category: None,
+            solved_count: None,
+            status: SolveStatus::Unsolved,
+        });
+        app.practice_include_buf = "gr".into();
+
+        assert_eq!(
+            app.practice_tag_suggestions(),
+            vec!["graphs".to_string(), "greedy".to_string()]
+        );
+        assert!(app.complete_practice_tag());
+        assert_eq!(app.practice_include_buf, "graphs, ");
+    }
+
+    #[test]
+    fn has_activity_today_ignores_skipped_submissions() {
+        let mut app = App::new(Config::default());
+        app.submissions = vec![submission_on_local_day(
+            Platform::Codeforces,
+            0,
+            Verdict::Skipped,
+        )];
+        assert!(!app.has_activity_today());
+
+        app.submissions.push(submission_on_local_day(
+            Platform::Cses,
+            0,
+            Verdict::WrongAnswer,
+        ));
+        assert!(app.has_activity_today());
     }
 
     #[test]

@@ -103,9 +103,10 @@ impl Mode {
 #[derive(Debug, Clone)]
 pub struct PracticeQuery {
     pub mode: Mode,
-    /// Lowercased tag filters: problem must carry at least one (empty = any).
+    /// Lowercased tag filters; matched according to `tag_match`.
     pub tags: Vec<String>,
     pub exclude_tags: Vec<String>,
+    pub tag_match: TagMatch,
     pub min_rating: Option<u32>,
     pub max_rating: Option<u32>,
     /// Only problems from contests in or after this year (freshness hard filter).
@@ -117,12 +118,29 @@ pub struct PracticeQuery {
     pub difficulty_offset: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TagMatch {
+    And,
+    #[default]
+    Or,
+}
+
+impl TagMatch {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::And => "AND",
+            Self::Or => "OR",
+        }
+    }
+}
+
 impl Default for PracticeQuery {
     fn default() -> Self {
         Self {
             mode: Mode::Auto,
             tags: Vec::new(),
             exclude_tags: Vec::new(),
+            tag_match: TagMatch::Or,
             min_rating: None,
             max_rating: None,
             min_year: None,
@@ -507,6 +525,15 @@ fn weights_for(mode: Mode) -> ModeWeights {
     }
 }
 
+fn passes_tag_filters(problem_tags: &[String], query: &PracticeQuery) -> bool {
+    let tags: Vec<String> = problem_tags.iter().map(|tag| tag.to_lowercase()).collect();
+    let included = match query.tag_match {
+        TagMatch::And => query.tags.iter().all(|wanted| tags.contains(wanted)),
+        TagMatch::Or => query.tags.is_empty() || query.tags.iter().any(|wanted| tags.contains(wanted)),
+    };
+    included && !query.exclude_tags.iter().any(|excluded| tags.contains(excluded))
+}
+
 /// Build the full practice report for a query.
 pub fn build_report(
     problems: &[Problem],
@@ -602,6 +629,7 @@ pub fn build_report(
         let recs = plan
             .steps
             .into_iter()
+            .filter(|step| passes_tag_filters(&step.problem.tags, query))
             .take(query.count)
             .enumerate()
             .map(|(i, step)| {
@@ -662,11 +690,8 @@ pub fn build_report(
             continue;
         }
 
-        let tags: Vec<String> = p.tags.iter().map(|t| t.to_lowercase()).collect();
-        if !query.tags.is_empty() && !tags.iter().any(|t| query.tags.contains(t)) {
-            continue;
-        }
-        if tags.iter().any(|t| query.exclude_tags.contains(t)) {
+        let tags: Vec<String> = p.tags.iter().map(|tag| tag.to_lowercase()).collect();
+        if !passes_tag_filters(&p.tags, query) {
             continue;
         }
         if let Some(min) = query.min_rating {
@@ -1103,6 +1128,25 @@ mod tests {
         let report = build_report(&problems, &[], &[], Some(1200), &q);
         assert!(report.recs.iter().all(|r| r.problem.tags.iter().any(|t| t == "dp")));
         assert_eq!(report.recs.len(), 1);
+    }
+
+    #[test]
+    fn tag_filters_support_and_matching_and_exclusions() {
+        let problems = vec![
+            prob("1A", 1300, &["dp", "geometry"], 5000),
+            prob("2B", 1300, &["dp"], 5000),
+            prob("3C", 1300, &["dp", "geometry", "math"], 5000),
+        ];
+        let query = PracticeQuery {
+            tags: vec!["dp".into(), "geometry".into()],
+            exclude_tags: vec!["math".into()],
+            tag_match: TagMatch::And,
+            count: 10,
+            ..Default::default()
+        };
+        let report = build_report(&problems, &[], &[], Some(1200), &query);
+        assert_eq!(report.recs.len(), 1);
+        assert_eq!(report.recs[0].problem.id, "1A");
     }
 
     #[test]

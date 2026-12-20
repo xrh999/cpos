@@ -214,6 +214,11 @@ async fn run_app(
                         continue;
                     }
 
+                    if app.practice_filter_open {
+                        handle_practice_filters_input(app, key.code);
+                        continue;
+                    }
+
                     if app.search_active {
                         handle_search_input(app, key.code);
                         continue;
@@ -226,11 +231,6 @@ async fn run_app(
 
                     if app.tag_input_active {
                         handle_tag_input(app, key.code);
-                        continue;
-                    }
-
-                    if app.practice_input != app::PracticeInput::None {
-                        handle_practice_text_input(app, key.code);
                         continue;
                     }
 
@@ -289,6 +289,8 @@ fn handle_paste(app: &mut App, text: &str) {
         }
     } else if app.setup_active && app.setup_step == SetupStep::Cses {
         app.setup_cses.push_str(text.trim());
+    } else if app.practice_filter_open {
+        app.practice_filter_text_mut().push_str(text.trim());
     } else if app.config_editing {
         app.config_edit_buf.push_str(text.trim());
     } else if app.url_input_active {
@@ -1103,11 +1105,7 @@ fn handle_practice_input(
         KeyCode::Char('M') => app.practice_cycle_mode(-1),
         // Freshness floor: any → last 2y → last 4y.
         KeyCode::Char('y') => app.practice_cycle_year(),
-        // Type a comma-separated tag filter.
-        KeyCode::Char('f') => {
-            app.practice_input = app::PracticeInput::Tags;
-            app.practice_input_buf = app.practice_tags.join(", ");
-        }
+        KeyCode::Char('f') => app.open_practice_filters(),
         KeyCode::Enter | KeyCode::Char('o') => {
             if let Some(sp) = app.start_practice_selected() {
                 launch_started(terminal, app, sp);
@@ -1117,18 +1115,29 @@ fn handle_practice_input(
     }
 }
 
-/// Tag-filter entry field on the Practice tab.
-fn handle_practice_text_input(app: &mut App, key: KeyCode) {
+fn handle_practice_filters_input(app: &mut App, key: KeyCode) {
     match key {
-        KeyCode::Esc => {
-            app.practice_input = app::PracticeInput::None;
-            app.practice_input_buf.clear();
+        KeyCode::Esc => app.practice_filter_open = false,
+        KeyCode::Enter => app.apply_practice_filters(),
+        KeyCode::Tab => {
+            app.complete_practice_tag();
         }
-        KeyCode::Enter => app.apply_practice_input(),
+        KeyCode::F(3) => {
+            app.practice_filter_field = match app.practice_filter_field {
+                app::PracticeFilterField::Include => app::PracticeFilterField::Exclude,
+                app::PracticeFilterField::Exclude => app::PracticeFilterField::Include,
+            };
+        }
+        KeyCode::F(2) => {
+            app.practice_filter_match = match app.practice_filter_match {
+                cpos::engine::practice::TagMatch::And => cpos::engine::practice::TagMatch::Or,
+                cpos::engine::practice::TagMatch::Or => cpos::engine::practice::TagMatch::And,
+            };
+        }
         KeyCode::Backspace => {
-            app.practice_input_buf.pop();
+            app.practice_filter_text_mut().pop();
         }
-        KeyCode::Char(c) if !c.is_control() => app.practice_input_buf.push(c),
+        KeyCode::Char(c) if !c.is_control() => app.practice_filter_text_mut().push(c),
         _ => {}
     }
 }

@@ -4,10 +4,15 @@
 use ratatui::prelude::*;
 use ratatui::widgets::*;
 
-use crate::app::{App, PracticeInput};
+use crate::app::{App, PracticeFilterField};
 use crate::engine::practice::Mode;
 
 pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
+    if app.practice_filter_open {
+        draw_filters(frame, app, area);
+        return;
+    }
+
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -77,7 +82,17 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
         }
         if !app.practice_tags.is_empty() {
             spans.push(Span::styled(
-                format!("  tags: {}", app.practice_tags.join(",")),
+                format!(
+                    "  include ({}): {}",
+                    app.practice_tag_match.label(),
+                    app.practice_tags.join(",")
+                ),
+                Style::default().fg(t.warning),
+            ));
+        }
+        if !app.practice_exclude_tags.is_empty() {
+            spans.push(Span::styled(
+                format!("  exclude: {}", app.practice_exclude_tags.join(",")),
                 Style::default().fg(t.warning),
             ));
         }
@@ -115,25 +130,123 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
         )));
     }
 
-    // Text-entry overlay for the tag filter.
-    match app.practice_input {
-        PracticeInput::Tags => {
-            lines.push(Line::from(vec![
-                Span::styled(" tag filter: ", Style::default().fg(t.accent)),
-                Span::styled(
-                    format!("{}▏", app.practice_input_buf),
-                    Style::default().fg(t.fg).add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    "  (comma-separated, empty clears, esc cancels)",
-                    Style::default().fg(t.dim),
-                ),
-            ]));
-        }
-        PracticeInput::None => {}
-    }
-
     frame.render_widget(Paragraph::new(lines), inner);
+}
+
+fn draw_filters(frame: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
+    let outer = t.panel("Practice Filters");
+    let inner = outer.inner(area);
+    frame.render_widget(outer, area);
+
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([
+            Constraint::Length(2),
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Length(2),
+            Constraint::Min(2),
+            Constraint::Length(2),
+        ])
+        .split(inner);
+
+    frame.render_widget(
+        Paragraph::new("Filter recommendations by problem tags. Separate multiple tags with commas.")
+            .style(Style::default().fg(t.dim)),
+        chunks[0],
+    );
+
+    draw_filter_field(
+        frame,
+        app.practice_filter_field == PracticeFilterField::Include,
+        chunks[1],
+        "Include tags",
+        &app.practice_include_buf,
+        t,
+    );
+    draw_filter_field(
+        frame,
+        app.practice_filter_field == PracticeFilterField::Exclude,
+        chunks[2],
+        "Exclude tags",
+        &app.practice_exclude_buf,
+        t,
+    );
+
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled("Include matching: ", Style::default().fg(t.dim)),
+            Span::styled(
+                app.practice_filter_match.label(),
+                Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("  (F2 to toggle)", Style::default().fg(t.dim)),
+        ])),
+        chunks[3],
+    );
+
+    let suggestions = app.practice_tag_suggestions();
+    let mut suggestion_lines = vec![Line::from(Span::styled(
+        "Suggestions (Tab completes the first match):",
+        Style::default().fg(t.dim),
+    ))];
+    if suggestions.is_empty() {
+        suggestion_lines.push(Line::from(Span::styled(
+            "  Type a tag prefix to see matching tags.",
+            Style::default().fg(t.dim),
+        )));
+    } else {
+        suggestion_lines.extend(suggestions.iter().map(|tag| {
+            Line::from(Span::styled(format!("  {tag}"), Style::default().fg(t.accent_dim)))
+        }));
+    }
+    frame.render_widget(Paragraph::new(suggestion_lines), chunks[4]);
+
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled("F3", Style::default().fg(t.accent)),
+            Span::styled(" switch field  ", Style::default().fg(t.dim)),
+            Span::styled("F2", Style::default().fg(t.accent)),
+            Span::styled(" toggle AND/OR  ", Style::default().fg(t.dim)),
+            Span::styled("Enter", Style::default().fg(t.accent)),
+            Span::styled(" apply  ", Style::default().fg(t.dim)),
+            Span::styled("Esc", Style::default().fg(t.accent)),
+            Span::styled(" cancel", Style::default().fg(t.dim)),
+        ])),
+        chunks[5],
+    );
+}
+
+fn draw_filter_field(
+    frame: &mut Frame,
+    selected: bool,
+    area: Rect,
+    title: &str,
+    value: &str,
+    theme: &crate::ui::theme::Theme,
+) {
+    let block = Block::default()
+        .title(title)
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(if selected {
+            theme.accent
+        } else {
+            theme.border
+        }));
+    let input = if selected {
+        format!("{value}▏")
+    } else {
+        value.to_string()
+    };
+    frame.render_widget(
+        Paragraph::new(input)
+            .style(Style::default().fg(theme.fg))
+            .block(block),
+        area,
+    );
 }
 
 fn draw_list(frame: &mut Frame, app: &App, area: Rect) {
@@ -278,7 +391,7 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
             key("m "),
             txt("mode  "),
             key("f "),
-            txt("tags  "),
+            txt("filters  "),
             key("y "),
             txt("recency  goal in Config"),
         ])),

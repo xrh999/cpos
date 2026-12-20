@@ -137,7 +137,15 @@ fn draw_stat_cards(frame: &mut Frame, app: &App, area: Rect) {
         .unwrap_or_else(|| "—".to_string());
     let rating_color = app.theme.rating_color(app.current_rating());
 
-    stat_card(frame, app, cols[0], "PROBLEMS", &app.problems.len().to_string(), app.theme.accent);
+    stat_card(
+        frame,
+        app,
+        cols[0],
+        "PROBLEMS",
+        &app.problems.len().to_string(),
+        app.theme.accent,
+        None,
+    );
     stat_card(
         frame,
         app,
@@ -145,8 +153,18 @@ fn draw_stat_cards(frame: &mut Frame, app: &App, area: Rect) {
         "SOLVED",
         &app.solved_count().to_string(),
         app.theme.success,
+        None,
     );
-    stat_card(frame, app, cols[2], "RATING", &rating, rating_color);
+    stat_card(
+        frame,
+        app,
+        cols[2],
+        "RATING",
+        &rating,
+        rating_color,
+        None,
+    );
+    let activity_today = app.has_activity_today();
     stat_card(
         frame,
         app,
@@ -154,10 +172,30 @@ fn draw_stat_cards(frame: &mut Frame, app: &App, area: Rect) {
         "STREAK",
         &format!("{}d", app.current_streak()),
         app.theme.warning,
+        Some((
+            if activity_today {
+                "DONE TODAY"
+            } else {
+                "NOT YET TODAY"
+            },
+            if activity_today {
+                app.theme.success
+            } else {
+                app.theme.dim
+            },
+        )),
     );
 }
 
-fn stat_card(frame: &mut Frame, app: &App, area: Rect, label: &str, value: &str, color: Color) {
+fn stat_card(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    label: &str,
+    value: &str,
+    color: Color,
+    detail: Option<(&str, Color)>,
+) {
     let t = &app.theme;
     let block = Block::default()
         .borders(Borders::ALL)
@@ -171,19 +209,26 @@ fn stat_card(frame: &mut Frame, app: &App, area: Rect, label: &str, value: &str,
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Min(0),
-            Constraint::Length(2),
+            Constraint::Length(3),
             Constraint::Min(0),
         ])
         .split(inner);
 
-    let content = Paragraph::new(vec![
+    let mut lines = vec![
         Line::from(Span::styled(
             value.to_string(),
             Style::default().fg(color).add_modifier(Modifier::BOLD),
         ))
         .alignment(Alignment::Center),
         Line::from(Span::styled(label, Style::default().fg(t.dim))).alignment(Alignment::Center),
-    ]);
+    ];
+    if let Some((detail, detail_color)) = detail {
+        lines.push(
+            Line::from(Span::styled(detail, Style::default().fg(detail_color)))
+                .alignment(Alignment::Center),
+        );
+    }
+    let content = Paragraph::new(lines);
     frame.render_widget(content, v[1]);
 }
 

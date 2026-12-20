@@ -9,6 +9,7 @@ use crate::engine::statement::{StatementBlock, StatementDocument};
 use crate::engine::weakness;
 use crate::engine::workspace;
 use crate::platforms::PlatformClient;
+use crate::platforms::atcoder::AtCoderClient;
 use crate::platforms::codeforces::CodeforcesClient;
 use crate::platforms::cses::CsesClient;
 use crate::ui::theme::Theme;
@@ -18,6 +19,7 @@ use ratatui_image::protocol::StatefulProtocol;
 /// Messages sent from the background refresh task back to the UI thread.
 pub enum RefreshMsg {
     Status(String),
+    CsesStatus(String),
     Contests(Vec<Contest>),
     Done,
 }
@@ -318,7 +320,7 @@ impl PlatformFilter {
         match self {
             PlatformFilter::All => PlatformFilter::Single(Platform::Codeforces),
             PlatformFilter::Single(Platform::Codeforces) => PlatformFilter::Single(Platform::Cses),
-            PlatformFilter::Single(Platform::Cses) => PlatformFilter::All,
+            PlatformFilter::Single(Platform::Cses) => PlatformFilter::Single(Platform::AtCoder),
             PlatformFilter::Single(Platform::AtCoder) => PlatformFilter::All,
         }
     }
@@ -372,6 +374,7 @@ pub struct App {
 
     pub submissions: Vec<Submission>,
     pub rating_history: Vec<RatingChange>,
+    pub atcoder_rating_history: Vec<RatingChange>,
     pub tag_stats: Vec<TagStats>,
     /// CSES solved/attempted task ids, read from a logged-in session.
     pub cses_solved: std::collections::HashSet<String>,
@@ -395,12 +398,14 @@ pub struct App {
     pub target_rating: u32,
 
     pub contests: Vec<Contest>,
+    pub atcoder_contests: Vec<Contest>,
     pub contest_selected: usize,
 
     pub status_message: String,
     pub loading: bool,
     pub spinner_frame: usize,
     pub refresh_rx: Option<std::sync::mpsc::Receiver<RefreshMsg>>,
+    pub cses_sync_status: Option<String>,
 
     // Local test runner state.
     pub testing: bool,
@@ -497,6 +502,7 @@ impl App {
             statement_image_rx: None,
             submissions: Vec::new(),
             rating_history: Vec::new(),
+            atcoder_rating_history: Vec::new(),
             tag_stats: Vec::new(),
             cses_solved: std::collections::HashSet::new(),
             cses_attempted: std::collections::HashSet::new(),
@@ -514,11 +520,13 @@ impl App {
             practice_exclude_buf: String::new(),
             target_rating,
             contests: Vec::new(),
+            atcoder_contests: Vec::new(),
             contest_selected: 0,
-            status_message: "Press 'r' to sync with Codeforces and CSES".to_string(),
+            status_message: "Press 'r' to sync Codeforces, CSES, and AtCoder".to_string(),
             loading: false,
             spinner_frame: 0,
             refresh_rx: None,
+            cses_sync_status: None,
             testing: false,
             test_rx: None,
             test_results: None,
@@ -769,15 +777,18 @@ impl App {
             tags: self.practice_tags.clone(),
             exclude_tags: self.practice_exclude_tags.clone(),
             tag_match: self.practice_tag_match,
+            atcoder_rating: self.current_atcoder_rating(),
             min_year: self.practice_min_year,
             goal: Some(self.target_rating),
             difficulty_offset: self.config.practice_difficulty_offset,
             ..Default::default()
         };
+        let mut practice_contests = self.contests.clone();
+        practice_contests.extend(self.atcoder_contests.iter().cloned());
         let report = practice::build_report(
             &self.problems,
             &self.submissions,
-            &self.contests,
+            &practice_contests,
             user_rating,
             &query,
         );
@@ -927,12 +938,13 @@ impl App {
     pub async fn load_from_cache(&mut self) -> anyhow::Result<()> {
         let cache = Cache::open()?;
         let mut all_problems = Vec::new();
-        for plat in &[Platform::Codeforces, Platform::Cses] {
+        for plat in &[Platform::Codeforces, Platform::Cses, Platform::AtCoder] {
             all_problems.extend(cache.get_problems(*plat)?);
         }
         self.problems = all_problems;
         self.submissions = cache.get_all_submissions()?;
         self.rating_history = cache.get_rating_history(Platform::Codeforces)?;
+        self.atcoder_rating_history = cache.get_rating_history(Platform::AtCoder)?;
 
         let progress = load_cses_progress();
         self.cses_solved = progress.solved.into_iter().collect();
@@ -945,6 +957,7 @@ impl App {
         // Contests before the engine run — freshness scoring needs their dates.
         let contests = cache.get_contests(Platform::Codeforces)?;
         self.set_contests(contests);
+        self.atcoder_contests = cache.get_contests(Platform::AtCoder)?;
         self.compute_practice();
         Ok(())
     }
@@ -1044,6 +1057,10 @@ impl App {
 
     pub fn current_rating(&self) -> Option<u32> {
         self.rating_history.last().map(|r| r.new_rating)
+    }
+
+    pub fn current_atcoder_rating(&self) -> Option<u32> {
+        self.atcoder_rating_history.last().map(|r| r.new_rating)
     }
 
     pub fn cycle_theme(&mut self) {
@@ -1726,6 +1743,14 @@ impl App {
                 "Challenge Offset",
                 format!("+{} rating points", self.config.practice_difficulty_offset),
             ),
+            (
+                "AtCoder Handle",
+                self.config
+                    .handles
+                    .get("atcoder")
+                    .cloned()
+                    .unwrap_or_default(),
+            ),
         ]
     }
 
@@ -1765,6 +1790,12 @@ impl App {
                 String::new()
             } else if self.config_selected == 8 {
                 self.config.practice_difficulty_offset.to_string()
+            } else if self.config_selected == 9 {
+                self.config
+                    .handles
+                    .get("atcoder")
+                    .cloned()
+                    .unwrap_or_default()
             } else {
                 val.clone()
             };
@@ -1855,6 +1886,11 @@ impl App {
             7 => {
                 self.config.practice_goal_rating = goal_setting.flatten();
             }
+            9 => {
+                self.config
+                    .handles
+                    .insert("atcoder".to_string(), self.config_edit_buf.trim().to_string());
+            }
             _ => {}
         }
 
@@ -1867,6 +1903,7 @@ impl App {
 
         self.config_editing = false;
         let saved_cses = self.config_selected == 5;
+        let saved_atcoder = self.config_selected == 9;
         if self.config_selected == 7 || self.config_selected == 8 {
             self.practice_selected = 0;
             self.compute_practice();
@@ -1879,6 +1916,8 @@ impl App {
         self.status_message = if saved_cses && self.config.cses_session.is_some() {
             "CSES cookie saved — press r to sync, or visit cses.fi/problemset/list/ logged in"
                 .to_string()
+        } else if saved_atcoder {
+            "AtCoder handle saved — press r to sync problems, rating, and submissions".to_string()
         } else if workspace_changed {
             format!(
                 "Configuration saved — workspace is {}",
@@ -1912,10 +1951,12 @@ fn refresh_contest_phases(contests: &mut [Contest]) {
 pub async fn fetch_and_cache(
     handle: Option<String>,
     cses_session: Option<String>,
+    atcoder_handle: Option<String>,
     tx: Sender<RefreshMsg>,
 ) {
     let cf = CodeforcesClient::new();
     let cses = CsesClient::new();
+    let atcoder = AtCoderClient::new();
 
     let cache = match Cache::open() {
         Ok(c) => c,
@@ -1943,8 +1984,50 @@ pub async fn fetch_and_cache(
     }
 
     let _ = tx.send(RefreshMsg::Status("Syncing CSES problemset…".to_string()));
-    if let Ok(problems) = cses.fetch_problems().await {
-        let _ = cache.upsert_problems(&problems);
+    match cses.fetch_problems().await {
+        Ok(problems) => {
+            if let Err(error) = cache.upsert_problems(&problems) {
+                let _ = tx.send(RefreshMsg::Status(format!("Saving CSES problems failed: {error}")));
+            }
+        }
+        Err(error) => {
+            let _ = tx.send(RefreshMsg::Status(format!("CSES problem list failed: {error}")));
+        }
+    }
+
+    let _ = tx.send(RefreshMsg::Status(
+        "Syncing AtCoder problem metadata…".to_string(),
+    ));
+    let atcoder_problems = match atcoder.fetch_problems().await {
+        Ok(problems) => {
+            if let Err(error) = cache.upsert_problems(&problems) {
+                let _ = tx.send(RefreshMsg::Status(format!("Saving AtCoder problems failed: {error}")));
+            }
+            let _ = tx.send(RefreshMsg::Status(format!(
+                "Loaded {} AtCoder problems",
+                problems.len()
+            )));
+            problems
+        }
+        Err(error) => {
+            let _ = tx.send(RefreshMsg::Status(format!("AtCoder problem list failed: {error}")));
+            cache.get_problems(Platform::AtCoder).unwrap_or_default()
+        }
+    };
+
+    match atcoder.fetch_contests().await {
+        Ok(contests) => {
+            if let Err(error) = cache.upsert_contests(&contests) {
+                let _ = tx.send(RefreshMsg::Status(format!(
+                    "Saving AtCoder contest dates failed: {error}"
+                )));
+            }
+        }
+        Err(error) => {
+            let _ = tx.send(RefreshMsg::Status(format!(
+                "AtCoder contest dates failed: {error}"
+            )));
+        }
     }
 
     if let Some(session) = cses_session.filter(|s| !s.trim().is_empty()) {
@@ -1954,20 +2037,29 @@ pub async fn fetch_and_cache(
         match cses.fetch_solved(&session).await {
             Ok((solved, attempted)) => {
                 let n = solved.len();
+                let attempted_count = attempted.len();
                 let progress = CsesProgress { solved, attempted };
-                let new_activity = save_cses_progress_with_activity(&progress, &cache)
-                    .map(|subs| subs.len())
-                    .unwrap_or(0);
-                let _ = tx.send(RefreshMsg::Status(if n == 0 {
-                    "CSES connected (0 solved so far)".to_string()
-                } else if new_activity > 0 {
-                    format!("CSES: {n} problems solved ({new_activity} new activity)")
-                } else {
-                    format!("CSES: {n} problems solved")
-                }));
+                match save_cses_progress_with_activity(&progress, &cache) {
+                    Ok(submissions) => {
+                        let new_activity = submissions.len();
+                        let status = if new_activity > 0 {
+                            format!(
+                                "CSES synced: {n} solved, {attempted_count} attempted ({new_activity} new activity)"
+                            )
+                        } else {
+                            format!("CSES synced: {n} solved, {attempted_count} attempted")
+                        };
+                        let _ = tx.send(RefreshMsg::CsesStatus(status));
+                    }
+                    Err(error) => {
+                        let _ = tx.send(RefreshMsg::CsesStatus(format!(
+                            "CSES progress save failed: {error}"
+                        )));
+                    }
+                }
             }
             Err(e) => {
-                let _ = tx.send(RefreshMsg::Status(format!("CSES connect failed: {e}")));
+                let _ = tx.send(RefreshMsg::CsesStatus(format!("CSES sync failed: {e}")));
             }
         }
     }
@@ -2010,10 +2102,85 @@ pub async fn fetch_and_cache(
         ));
     }
 
+    if let Some(handle) = atcoder_handle.filter(|handle| !handle.trim().is_empty()) {
+        let cached_handle = match cache.get_sync_meta("atcoder_handle") {
+            Ok(handle) => handle,
+            Err(error) => {
+                let _ = tx.send(RefreshMsg::Status(format!(
+                    "Reading AtCoder account cache failed: {error}"
+                )));
+                None
+            }
+        };
+        if cached_handle.as_deref().is_some_and(|cached| cached != handle) {
+            if let Err(error) = cache.clear_platform_history(Platform::AtCoder) {
+                let _ = tx.send(RefreshMsg::Status(format!(
+                    "Resetting cached AtCoder account data failed: {error}"
+                )));
+            }
+        }
+        if let Err(error) = cache.set_sync_meta("atcoder_handle", &handle) {
+            let _ = tx.send(RefreshMsg::Status(format!(
+                "Saving AtCoder account setting failed: {error}"
+            )));
+        }
+        let _ = tx.send(RefreshMsg::Status(format!(
+            "Fetching AtCoder submissions for {handle}…"
+        )));
+        let from_second = match cache.latest_submission_timestamp(Platform::AtCoder) {
+            Ok(Some(timestamp)) => timestamp.saturating_sub(1),
+            Ok(None) => 0,
+            Err(error) => {
+                let _ = tx.send(RefreshMsg::Status(format!(
+                    "Reading cached AtCoder submissions failed: {error}"
+                )));
+                0
+            }
+        };
+        match atcoder
+            .fetch_user_submissions(&handle, from_second, &atcoder_problems)
+            .await
+        {
+            Ok(submissions) => match cache.upsert_submissions(&submissions) {
+                Ok(()) => {
+                    let _ = tx.send(RefreshMsg::Status(format!(
+                        "Loaded {} AtCoder submissions for {handle}",
+                        submissions.len()
+                    )));
+                }
+                Err(error) => {
+                    let _ = tx.send(RefreshMsg::Status(format!(
+                        "Saving AtCoder submissions failed: {error}"
+                    )));
+                }
+            },
+            Err(error) => {
+                let _ = tx.send(RefreshMsg::Status(format!("AtCoder submissions failed: {error}")));
+            }
+        }
+        match atcoder.fetch_rating_history(&handle).await {
+            Ok(history) => {
+                if let Err(error) = cache.upsert_rating_history(Platform::AtCoder, &history) {
+                    let _ = tx.send(RefreshMsg::Status(format!(
+                        "Saving AtCoder rating history failed: {error}"
+                    )));
+                }
+            }
+            Err(error) => {
+                let _ = tx.send(RefreshMsg::Status(format!("AtCoder rating failed: {error}")));
+            }
+        }
+    } else {
+        let _ = tx.send(RefreshMsg::Status(
+            "No AtCoder handle set — add it in the Config tab to track AtCoder progress and rating"
+                .to_string(),
+        ));
+    }
+
     let _ = tx.send(RefreshMsg::Done);
 }
 
-/// Parse a Codeforces or CSES problem URL into a (possibly minimal) Problem.
+/// Parse a supported judge problem URL into a (possibly minimal) Problem.
 /// Accepts the common Codeforces forms (`/problemset/problem/{c}/{i}`,
 /// `/contest/{c}/problem/{i}`, `/gym/{c}/problem/{i}`) and CSES `/task/{id}`.
 fn parse_problem_url(url: &str) -> Option<Problem> {
@@ -2060,6 +2227,18 @@ fn parse_problem_url(url: &str) -> Option<Problem> {
         return Some(make(Platform::Cses, id, url));
     }
 
+    if base.contains("atcoder.jp") {
+        let contest_idx = segs.iter().position(|segment| *segment == "contests")?;
+        let task_idx = segs.iter().position(|segment| *segment == "tasks")?;
+        let contest = segs.get(contest_idx + 1)?;
+        let id = segs.get(task_idx + 1)?.to_string();
+        if id.is_empty() {
+            return None;
+        }
+        let url = format!("https://atcoder.jp/contests/{contest}/tasks/{id}");
+        return Some(make(Platform::AtCoder, id, url));
+    }
+
     None
 }
 
@@ -2089,7 +2268,13 @@ fn submit_url_for(problem: &Problem) -> Option<String> {
             ))
         }
         Platform::Cses => Some(format!("https://cses.fi/problemset/submit/{}/", problem.id)),
-        Platform::AtCoder => None,
+        Platform::AtCoder => {
+            let (contest, _) = problem.id.split_once('_')?;
+            Some(format!(
+                "https://atcoder.jp/contests/{contest}/submit?taskScreenName={}",
+                problem.id
+            ))
+        }
     }
 }
 
@@ -2149,7 +2334,7 @@ pub async fn fetch_samples_task(problem: Problem, config: Config, tx: Sender<Str
     let result = match problem.platform {
         Platform::Codeforces => CodeforcesClient::new().fetch_samples(&problem.url).await,
         Platform::Cses => CsesClient::new().fetch_samples(&problem.url).await,
-        Platform::AtCoder => Err(anyhow::anyhow!("AtCoder is not supported yet")),
+        Platform::AtCoder => AtCoderClient::new().fetch_samples(&problem.url).await,
     };
 
     match result {
@@ -2239,6 +2424,30 @@ mod tests {
     }
 
     #[test]
+    fn parses_atcoder_task_url() {
+        let p = parse_problem_url("https://atcoder.jp/contests/abc350/tasks/abc350_a?lang=en")
+            .unwrap();
+        assert_eq!(p.platform, Platform::AtCoder);
+        assert_eq!(p.id, "abc350_a");
+        assert_eq!(
+            p.url,
+            "https://atcoder.jp/contests/abc350/tasks/abc350_a"
+        );
+    }
+
+    #[test]
+    fn problem_platform_filter_cycles_through_all_supported_platforms() {
+        let mut filter = PlatformFilter::All;
+        filter = filter.next();
+        assert_eq!(filter, PlatformFilter::Single(Platform::Codeforces));
+        filter = filter.next();
+        assert_eq!(filter, PlatformFilter::Single(Platform::Cses));
+        filter = filter.next();
+        assert_eq!(filter, PlatformFilter::Single(Platform::AtCoder));
+        assert_eq!(filter.next(), PlatformFilter::All);
+    }
+
+    #[test]
     fn rejects_unrelated_url() {
         assert!(parse_problem_url("https://example.com/foo/bar").is_none());
     }
@@ -2268,6 +2477,17 @@ mod tests {
         ));
 
         assert_eq!(app.current_streak(), 10);
+    }
+
+    #[test]
+    fn current_streak_combines_cses_and_atcoder_activity() {
+        let mut app = App::new(Config::default());
+        app.submissions = vec![
+            submission_on_local_day(Platform::Cses, 1, Verdict::Accepted),
+            submission_on_local_day(Platform::AtCoder, 0, Verdict::WrongAnswer),
+        ];
+
+        assert_eq!(app.current_streak(), 2);
     }
 
     #[test]

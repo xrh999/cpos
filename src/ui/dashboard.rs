@@ -136,6 +136,9 @@ fn draw_stat_cards(frame: &mut Frame, app: &App, area: Rect) {
         .map(|r| r.to_string())
         .unwrap_or_else(|| "—".to_string());
     let rating_color = app.theme.rating_color(app.current_rating());
+    let atcoder_rating = app
+        .current_atcoder_rating()
+        .map(|rating| format!("ATC {rating}"));
 
     stat_card(
         frame,
@@ -162,7 +165,9 @@ fn draw_stat_cards(frame: &mut Frame, app: &App, area: Rect) {
         "RATING",
         &rating,
         rating_color,
-        None,
+        atcoder_rating
+            .as_deref()
+            .map(|rating| (rating, app.theme.accent_dim)),
     );
     let activity_today = app.has_activity_today();
     stat_card(

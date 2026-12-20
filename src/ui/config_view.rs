@@ -47,7 +47,12 @@ pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
         lines.push(Line::from(""));
     }
 
-    frame.render_widget(Paragraph::new(lines), inner);
+    let selected_line = (app.config_selected * 2 + 1) as u16;
+    let scroll = selected_line
+        .saturating_add(1)
+        .saturating_sub(inner.height)
+        .min((fields.len() * 2 + 1).saturating_sub(inner.height as usize) as u16);
+    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
 
     // Theme preview swatch row.
     let preview_block = t.panel("Theme Preview");

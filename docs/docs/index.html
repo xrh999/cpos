@@ -420,7 +420,7 @@ cpos</code></pre>
             <tr><td><kbd>U</kbd></td><td>Open by URL</td></tr>
             <tr><td><kbd>/</kbd> · <kbd>f</kbd> · <kbd>p</kbd></td><td>Search · filter by rating or tags · switch platform</td></tr>
             <tr><td><kbd>Tab</kbd></td><td>Cycle Dashboard, Problems, Contests, Analytics, Practice, Config</td></tr>
-            <tr><td><kbd>r</kbd></td><td>Sync with Codeforces and CSES</td></tr>
+            <tr><td><kbd>r</kbd></td><td>Sync Codeforces, CSES, and AtCoder data</td></tr>
           </table>
         </div>
 
@@ -431,7 +431,7 @@ cpos</code></pre>
             <tr><td><kbd>m</kbd> / <kbd>M</kbd></td><td>Cycle the query mode forward / back (auto, weakness, push, refresh, upsolve, explore, plan)</td></tr>
             <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Step the goal through CF rank milestones (Pupil → … → Legendary GM)</td></tr>
             <tr><td><kbd>t</kbd></td><td>Type an exact goal rating (900–3500)</td></tr>
-            <tr><td><kbd>f</kbd></td><td>Filter recommendations by comma-separated tags</td></tr>
+            <tr><td><kbd>f</kbd></td><td>Open the tag-filter page to include/exclude tags, choose AND/OR matching, and apply saved filters</td></tr>
             <tr><td><kbd>y</kbd></td><td>Cycle the contest-freshness floor (off → last 2 years → last 4 years)</td></tr>
             <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Move through recommendations</td></tr>
             <tr><td><kbd>Enter</kbd> / <kbd>o</kbd></td><td>Start the selected problem in the normal solve flow</td></tr>
@@ -459,10 +459,17 @@ cpos</code></pre>
 
         <h3>Sync</h3>
         <p>
-          A background task fetches Codeforces API data — problems, submissions, rating,
-          contests — into a local SQLite cache; analytics and recommendations read from that
-          cache. Press <kbd>r</kbd> to refresh. CSES progress arrives from the browser
+          A background task caches Codeforces problems, submissions, rating history, and
+          contests; AtCoder problems, submissions, rating history, and contest dates; and
+          the CSES problem catalog. Press <kbd>r</kbd> to refresh. Configure an AtCoder handle
+          in Config for account-specific AtCoder data. CSES progress arrives from the browser
           companion, or from a configured <code>cses_session</code> cookie.
+        </p>
+        <p>
+          CSES has no public per-user submission history. The first progress sync is a
+          baseline; only progress newly observed on later syncs can be dated, so older CSES
+          streak activity cannot be reconstructed. The streak combines available activity
+          from Codeforces, CSES, and AtCoder.
         </p>
       </section>
 
@@ -703,8 +710,11 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
 
         <h3>Candidate filters</h3>
         <p>
-          Only <strong>unsolved, rated</strong> problems survive. Optional tag
-          include/exclude lists and a hard contest-year floor apply next. Without an explicit
+          Only <strong>unsolved, rated</strong> Codeforces and AtCoder problems survive;
+          CSES has no reliable per-problem rating and is omitted from rating-scored
+          recommendations. AtCoder uses its own rating scale and contest-series categories
+          rather than consistent topic tags. Optional tag include/exclude lists and a hard
+          contest-year floor apply next. Without an explicit
           rating range, the band runs from a mode-dependent floor (level −200 for most modes,
           −250 for refresh, −400 for explore, none for upsolve) up to <strong>level +700</strong>.
           Contest years missing from the cache are estimated by regression over known contest
@@ -759,8 +769,9 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
         <div class="note">
           <strong>Level vs CF rating.</strong> The solve-derived level only chooses problem
           difficulty; it never substitutes for your official rating. Only the synced CF
-          rating measures the gap to a goal or marks it reached. Plans are Codeforces-only,
-          since CSES tasks don't carry ratings.
+          rating measures the gap to a goal or marks it reached. Plans are Codeforces-only. CSES tasks have no ratings, and AtCoder uses a separate
+          rating scale. The TUI's include/exclude tag filters and AND/OR matching are saved
+          in <code>config.toml</code> when you apply them.
         </div>
 
         <h3>Using the engine</h3>
@@ -861,19 +872,21 @@ clean  = 1 / (1 + 0.3 × wrong_attempts)     <span class="cmt"># 1 WA ≈ ×0.77
           </table>
         </div>
         <div class="codeblock">
-          <div class="codeblock-head"><span>config.toml</span><button class="copy-btn" data-copy='default_language = "cpp"&#10;theme = "purple"   # purple | cyan | green | amber | mono | plain | light&#10;editor = "code {file}"&#10;&#10;[handles]&#10;codeforces = "your_handle"'>Copy</button></div>
+          <div class="codeblock-head"><span>config.toml</span><button class="copy-btn" data-copy='default_language = "cpp"&#10;theme = "purple"   # purple | cyan | green | amber | mono | plain | light&#10;editor = "code {file}"&#10;&#10;[handles]&#10;codeforces = "your_handle"&#10;atcoder = "your_atcoder_handle"'>Copy</button></div>
           <pre><code>default_language = <span class="hl">"cpp"</span>
 theme = <span class="hl">"purple"</span>   <span class="cmt"># purple | cyan | green | amber | mono | plain | light</span>
 editor = <span class="hl">"code {file}"</span>
 
 [handles]
-codeforces = <span class="hl">"your_handle"</span></code></pre>
+codeforces = <span class="hl">"your_handle"</span>
+atcoder = <span class="hl">"your_atcoder_handle"</span></code></pre>
         </div>
         <p>
           <code>plain</code> is a neutral grayscale theme for low-color terminals;
           <code>mono</code> is the single-accent minimal one; <code>light</code> suits light
           terminal setups. Set <code>workspace_dir</code> to change where the TUI creates
-          solution files, and <code>cses_session</code> to sync CSES progress server-side.
+          solution files, <code>atcoder</code> under <code>[handles]</code> to sync your
+          AtCoder account, and <code>cses_session</code> to sync CSES progress server-side.
         </p>
         <p>
           Shared per-language templates live in the config directory and are served over
@@ -979,9 +992,8 @@ codeforces = <span class="hl">"your_handle"</span></code></pre>
           funds new judges, contest mode, and ongoing maintenance.
         </p>
         <p>
-          Roadmap highlights: AtCoder in the terminal app (capture, submit, and the
-          visualizer already work in the browser and VS Code), CodeChef support, contest
-          mode with per-problem timers, and reading submission verdicts back into CPOS.
+          Roadmap highlights: CodeChef support, contest mode with per-problem timers, and
+          reading submission verdicts back into CPOS.
         </p>
       </section>
 

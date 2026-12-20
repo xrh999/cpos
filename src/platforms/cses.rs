@@ -27,61 +27,30 @@ impl CsesClient {
     /// Returns `(solved, attempted)`.
     pub async fn fetch_solved(&self, session: &str) -> Result<(Vec<String>, Vec<String>)> {
         let url = format!("{CSES_BASE}/problemset/list/");
-        let body = self
+        let session = parse_session_cookie(session)?;
+        let response = self
             .client
             .get(&url)
-            .header("Cookie", format!("PHPSESSID={}", session.trim()))
+            .header("Cookie", format!("PHPSESSID={session}"))
             .send()
             .await?
-            .text()
-            .await?;
+            .error_for_status()?;
+        let redirected_to_login = response.url().path().trim_end_matches('/') == "/login";
+        let body = response.text().await?;
 
-        let doc = Html::parse_document(&body);
-        let task_sel = Selector::parse(".task").unwrap();
-        let link_sel = Selector::parse("a").unwrap();
-        let score_sel = Selector::parse(".task-score").unwrap();
-
-        let mut solved = Vec::new();
-        let mut attempted = Vec::new();
-
-        for task in doc.select(&task_sel) {
-            let Some(a) = task.select(&link_sel).next() else {
-                continue;
-            };
-            let task_id = a
-                .value()
-                .attr("href")
-                .unwrap_or("")
-                .rsplit('/')
-                .next()
-                .unwrap_or("")
-                .to_string();
-            if task_id.is_empty() {
-                continue;
-            }
-            if let Some(score) = task.select(&score_sel).next() {
-                let class = score.value().attr("class").unwrap_or("");
-                if class.split_whitespace().any(|c| c == "full") {
-                    solved.push(task_id);
-                } else if class.split_whitespace().any(|c| c == "zero") {
-                    attempted.push(task_id);
-                }
-            }
-        }
-
-        if solved.is_empty() && attempted.is_empty() {
-            if body.contains("/login") || body.contains(">Login<") || body.contains(">Log in<") {
-                anyhow::bail!("PHPSESSID cookie expired — log in at cses.fi and paste a fresh cookie, or visit the problemset list with the CPOS browser companion");
-            }
-            // Logged in but no scored tasks yet — still a valid sync.
-            return Ok((solved, attempted));
-        }
-        Ok((solved, attempted))
+        parse_progress_page(&body, redirected_to_login)
     }
 
     /// Scrape the example input/output from a CSES task page.
     pub async fn fetch_samples(&self, problem_url: &str) -> Result<Vec<TestCase>> {
-        let body = self.client.get(problem_url).send().await?.text().await?;
+        let body = self
+            .client
+            .get(problem_url)
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
         let tests = parse_cses_samples(&body);
         if tests.is_empty() {
             anyhow::bail!("no example found on the task page");
@@ -91,7 +60,14 @@ impl CsesClient {
 
     async fn scrape_problem_list(&self) -> Result<Vec<Problem>> {
         let url = format!("{CSES_BASE}/problemset/list");
-        let body = self.client.get(&url).send().await?.text().await?;
+        let body = self
+            .client
+            .get(&url)
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
         let doc = Html::parse_document(&body);
 
         let h2_sel = Selector::parse("h2").unwrap();
@@ -127,24 +103,20 @@ impl CsesClient {
                 let solved_count = task
                     .select(&score_sel)
                     .next()
-                    .map(|el| {
+                    .and_then(|el| {
                         el.text()
                             .collect::<String>()
-                            .trim()
-                            .replace(['×', 'x', ' '], "")
-                            .parse::<u64>()
-                            .ok()
-                    })
-                    .flatten();
-
-                let difficulty = estimate_cses_difficulty(&category, &task_id);
+                            .split('/')
+                            .next()
+                            .and_then(|count| count.trim().parse::<u64>().ok())
+                    });
 
                 problems.push(Problem {
                     platform: Platform::Cses,
                     id: task_id,
                     name,
                     url,
-                    rating: difficulty,
+                    rating: None,
                     tags: vec![category.clone()],
                     category: Some(category.clone()),
                     solved_count,
@@ -153,8 +125,101 @@ impl CsesClient {
             }
         }
 
+        if problems.is_empty() {
+            anyhow::bail!("CSES problem list contained no tasks");
+        }
         Ok(problems)
     }
+}
+
+fn parse_session_cookie(input: &str) -> Result<String> {
+    let input = input.trim();
+    let input = input
+        .strip_prefix("Cookie:")
+        .or_else(|| input.strip_prefix("cookie:"))
+        .unwrap_or(input)
+        .trim();
+
+    let cookie_value = input
+        .split(';')
+        .filter_map(|part| part.trim().split_once('='))
+        .find_map(|(name, value)| {
+            (name.trim() == "PHPSESSID").then(|| value.trim().trim_matches('"'))
+        });
+
+    let value = match cookie_value {
+        Some(value) => value,
+        None if !input.contains('=') => input.trim_matches('"'),
+        None => anyhow::bail!("Cookie input must be the PHPSESSID value or include PHPSESSID=..."),
+    };
+    if value.is_empty() || value.chars().any(char::is_whitespace) {
+        anyhow::bail!("PHPSESSID cookie value is empty or contains whitespace");
+    }
+    Ok(value.to_string())
+}
+
+fn parse_progress_page(
+    body: &str,
+    redirected_to_login: bool,
+) -> Result<(Vec<String>, Vec<String>)> {
+    let doc = Html::parse_document(body);
+    let account_sel = Selector::parse(".account").unwrap();
+    let is_login_page = redirected_to_login
+        || doc.select(&account_sel).any(|account| {
+            account
+                .value()
+                .attr("href")
+                .is_some_and(|href| href.trim_end_matches('/') == "/login")
+        });
+    if is_login_page {
+        anyhow::bail!(
+            "CSES did not accept the PHPSESSID cookie — copy the current PHPSESSID value from cses.fi and try again"
+        );
+    }
+
+    let task_sel = Selector::parse(".task").unwrap();
+    let link_sel = Selector::parse("a").unwrap();
+    let score_sel = Selector::parse(".task-score").unwrap();
+    let tasks: Vec<_> = doc.select(&task_sel).collect();
+    if tasks.is_empty()
+        || tasks
+            .iter()
+            .all(|task| task.select(&score_sel).next().is_none())
+    {
+        anyhow::bail!(
+            "CSES problem list loaded, but CPOS could not find task status markers; the page format may have changed"
+        );
+    }
+
+    let mut solved = Vec::new();
+    let mut attempted = Vec::new();
+
+    for task in tasks {
+        let Some(a) = task.select(&link_sel).next() else {
+            continue;
+        };
+        let task_id = a
+            .value()
+            .attr("href")
+            .unwrap_or("")
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .to_string();
+        if task_id.is_empty() {
+            continue;
+        }
+        if let Some(score) = task.select(&score_sel).next() {
+            let class = score.value().attr("class").unwrap_or("");
+            if class.split_whitespace().any(|c| c == "full") {
+                solved.push(task_id);
+            } else if class.split_whitespace().any(|c| c == "zero") {
+                attempted.push(task_id);
+            }
+        }
+    }
+
+    Ok((solved, attempted))
 }
 
 /// Pull example tests from a CSES task page. CSES renders each example block
@@ -181,23 +246,6 @@ fn parse_cses_samples(body: &str) -> Vec<TestCase> {
         .collect()
 }
 
-fn estimate_cses_difficulty(category: &str, _task_id: &str) -> Option<u32> {
-    match category {
-        "Introductory Problems" => Some(800),
-        "Sorting and Searching" => Some(1200),
-        "Dynamic Programming" => Some(1400),
-        "Graph Algorithms" => Some(1500),
-        "Range Queries" => Some(1600),
-        "Tree Algorithms" => Some(1700),
-        "Mathematics" => Some(1600),
-        "String Algorithms" => Some(1700),
-        "Geometry" => Some(1800),
-        "Advanced Techniques" => Some(1900),
-        "Additional Problems" => Some(1800),
-        _ => None,
-    }
-}
-
 impl PlatformClient for CsesClient {
     fn platform(&self) -> Platform {
         Platform::Cses
@@ -217,5 +265,64 @@ impl PlatformClient for CsesClient {
 
     async fn fetch_contests(&self) -> Result<Vec<Contest>> {
         Ok(Vec::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_progress_page, parse_session_cookie};
+
+    #[test]
+    fn accepts_raw_php_session_id_and_cookie_formats() {
+        assert_eq!(parse_session_cookie("session123").unwrap(), "session123");
+        assert_eq!(
+            parse_session_cookie("PHPSESSID=session123").unwrap(),
+            "session123"
+        );
+        assert_eq!(
+            parse_session_cookie("Cookie: other=x; PHPSESSID=session123; theme=dark").unwrap(),
+            "session123"
+        );
+    }
+
+    #[test]
+    fn rejects_cookie_headers_without_php_session_id() {
+        assert!(parse_session_cookie("other=x; theme=dark").is_err());
+    }
+
+    #[test]
+    fn detects_login_without_misclassifying_an_empty_progress_list() {
+        let login = r#"<a class="account" href="/login">Login</a>"#;
+        assert!(parse_progress_page(login, false).is_err());
+
+        let empty_progress = r#"
+            <a class="account" href="/user/alice">alice</a>
+            <li class="task">
+                <a href="/problemset/task/1068">Weird Algorithm</a>
+                <span class="task-score icon "></span>
+            </li>
+        "#;
+        assert_eq!(
+            parse_progress_page(empty_progress, false).unwrap(),
+            (Vec::<String>::new(), Vec::<String>::new())
+        );
+    }
+
+    #[test]
+    fn parses_solved_and_attempted_task_classes() {
+        let html = r#"
+            <a class="account" href="/user/alice">alice</a>
+            <li class="task">
+                <a href="/problemset/task/1068">Solved</a>
+                <span class="task-score full"></span>
+            </li>
+            <li class="task">
+                <a href="/problemset/task/1083">Attempted</a>
+                <span class="task-score zero"></span>
+            </li>
+        "#;
+        let (solved, attempted) = parse_progress_page(html, false).unwrap();
+        assert_eq!(solved, vec!["1068"]);
+        assert_eq!(attempted, vec!["1083"]);
     }
 }

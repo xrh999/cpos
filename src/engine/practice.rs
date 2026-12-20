@@ -107,6 +107,8 @@ pub struct PracticeQuery {
     pub tags: Vec<String>,
     pub exclude_tags: Vec<String>,
     pub tag_match: TagMatch,
+    /// AtCoder's independent rating, used to score AtCoder tasks on their own scale.
+    pub atcoder_rating: Option<u32>,
     pub min_rating: Option<u32>,
     pub max_rating: Option<u32>,
     /// Only problems from contests in or after this year (freshness hard filter).
@@ -141,6 +143,7 @@ impl Default for PracticeQuery {
             tags: Vec::new(),
             exclude_tags: Vec::new(),
             tag_match: TagMatch::Or,
+            atcoder_rating: None,
             min_rating: None,
             max_rating: None,
             min_year: None,
@@ -427,7 +430,7 @@ fn compute_skills(
 /// know a contest, approximate by linear interpolation over known contests —
 /// CF ids grow roughly monotonically with time.
 struct FreshnessIndex {
-    year_by_contest: HashMap<u32, i32>,
+    year_by_contest: HashMap<String, i32>,
     id_year_fit: Option<(f64, f64)>, // (slope, intercept) year ≈ slope*id + intercept
     now_year: i32,
 }
@@ -437,9 +440,13 @@ impl FreshnessIndex {
         let mut year_by_contest = HashMap::new();
         let mut points: Vec<(f64, f64)> = Vec::new();
         for c in contests {
-            if let Ok(id) = c.id.parse::<u32>() {
+            if c.start_time.timestamp() > 0 {
+                year_by_contest.insert(c.id.clone(), c.start_time.year());
+            }
+            if c.platform == Platform::Codeforces
+                && let Ok(id) = c.id.parse::<u32>()
+            {
                 let year = c.start_time.year();
-                year_by_contest.insert(id, year);
                 points.push((id as f64, year as f64));
             }
         }
@@ -473,16 +480,21 @@ impl FreshnessIndex {
     }
 
     fn year_of(&self, problem: &Problem) -> Option<i32> {
-        if problem.platform != Platform::Codeforces {
-            return None;
+        if problem.platform == Platform::AtCoder {
+            let contest_id = problem.id.split_once('_')?.0;
+            return self.year_by_contest.get(contest_id).copied();
         }
-        let cid = Self::contest_of(&problem.id)?;
-        if let Some(y) = self.year_by_contest.get(&cid) {
-            return Some(*y);
+        if problem.platform == Platform::Codeforces {
+            let cid = Self::contest_of(&problem.id)?;
+            if let Some(year) = self.year_by_contest.get(&cid.to_string()) {
+                return Some(*year);
+            }
+            return self
+                .id_year_fit
+                .map(|(m, b)| (m * cid as f64 + b).round() as i32)
+                .map(|year| year.clamp(2010, self.now_year));
         }
-        self.id_year_fit
-            .map(|(m, b)| (m * cid as f64 + b).round() as i32)
-            .map(|y| y.clamp(2010, self.now_year))
+        None
     }
 
     /// 0..1, 1.0 = this year, decaying with a ~3 year half-life.
@@ -658,7 +670,7 @@ pub fn build_report(
 
     // Anchor skill for a problem: the weakest curriculum tag it carries — the
     // learning opportunity — or the overall level for tag-less/unknown tags.
-    let anchor_for = |tags: &[String]| -> (u32, Option<String>) {
+    let anchor_for = |tags: &[String], fallback_level: u32| -> (u32, Option<String>) {
         let mut best: Option<(u32, String)> = None;
         for t in tags {
             if topic_essential(t).is_none() {
@@ -674,7 +686,7 @@ pub fn build_report(
         }
         match best {
             Some((s, t)) => (s, Some(t)),
-            None => (level, None),
+            None => (fallback_level, None),
         }
     };
 
@@ -685,6 +697,11 @@ pub fn build_report(
             continue;
         }
         let Some(rating) = p.rating else { continue };
+        let candidate_level = if p.platform == Platform::AtCoder {
+            query.atcoder_rating.unwrap_or(level)
+        } else {
+            level
+        };
         let was_attempted = attempted.contains(&key);
         if query.mode == Mode::Upsolve && !was_attempted {
             continue;
@@ -714,22 +731,22 @@ pub fn build_report(
         // hopelessly above it.
         if query.min_rating.is_none() {
             let floor = match query.mode {
-                Mode::Refresh => level.saturating_sub(250),
+                Mode::Refresh => candidate_level.saturating_sub(250),
                 Mode::Upsolve => 0,
-                Mode::Explore => level.saturating_sub(400),
-                _ => level.saturating_sub(200),
+                Mode::Explore => candidate_level.saturating_sub(400),
+                _ => candidate_level.saturating_sub(200),
             };
             if rating < floor {
                 continue;
             }
         }
         if query.max_rating.is_none()
-            && rating > level.saturating_add(700).saturating_add(difficulty_offset)
+            && rating > candidate_level.saturating_add(700).saturating_add(difficulty_offset)
         {
             continue;
         }
 
-        let (anchor, anchor_tag) = anchor_for(&tags);
+        let (anchor, anchor_tag) = anchor_for(&tags, candidate_level);
         let gap = rating as f64 - anchor as f64;
         let zone = (-((gap - w.gap_center - difficulty_offset as f64).powi(2))
             / (2.0 * w.gap_sigma.powi(2)))
@@ -857,7 +874,7 @@ pub fn build_report(
                 t,
                 anchor
             )),
-            _ => reasons.push(format!("in your zone at {rating} (level ≈{level})")),
+            _ => reasons.push(format!("in your zone at {rating} (level ≈{candidate_level})")),
         }
         if let Some(y) = year {
             if y >= fresh_idx.now_year - 2 {
@@ -1072,6 +1089,40 @@ mod tests {
     }
 
     #[test]
+    fn atcoder_contest_years_are_used_by_the_freshness_filter() {
+        let year = Utc::now().year();
+        let problem = Problem {
+            platform: Platform::AtCoder,
+            id: "abc999_a".into(),
+            name: "AtCoder problem".into(),
+            url: "https://atcoder.jp/contests/abc999/tasks/abc999_a".into(),
+            rating: Some(1300),
+            tags: vec!["abc".into()],
+            category: Some("abc".into()),
+            solved_count: Some(500),
+            status: SolveStatus::Unsolved,
+        };
+        let contest = Contest {
+            platform: Platform::AtCoder,
+            id: "abc999".into(),
+            name: "AtCoder Beginner Contest 999".into(),
+            url: "https://atcoder.jp/contests/abc999".into(),
+            start_time: Utc::now(),
+            duration_seconds: 7200,
+            phase: ContestPhase::Finished,
+        };
+        let query = PracticeQuery {
+            min_year: Some(year),
+            count: 10,
+            ..Default::default()
+        };
+        let report = build_report(&[problem], &[], &[contest], Some(1200), &query);
+
+        assert_eq!(report.recs.len(), 1);
+        assert_eq!(report.recs[0].year, Some(year));
+    }
+
+    #[test]
     fn min_year_filter_drops_old_problems() {
         let problems = vec![
             prob("100A", 1300, &["math"], 5000),
@@ -1147,6 +1198,21 @@ mod tests {
         let report = build_report(&problems, &[], &[], Some(1200), &query);
         assert_eq!(report.recs.len(), 1);
         assert_eq!(report.recs[0].problem.id, "1A");
+    }
+
+    #[test]
+    fn atcoder_tasks_use_the_independent_atcoder_rating_for_practice() {
+        let mut problem = prob("abc999_a", 2700, &["abc"], 1000);
+        problem.platform = Platform::AtCoder;
+        let query = PracticeQuery {
+            atcoder_rating: Some(2700),
+            count: 10,
+            ..Default::default()
+        };
+        let report = build_report(&[problem], &[], &[], Some(1200), &query);
+
+        assert_eq!(report.recs.len(), 1);
+        assert_eq!(report.recs[0].problem.platform, Platform::AtCoder);
     }
 
     #[test]

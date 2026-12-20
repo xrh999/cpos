@@ -38,7 +38,7 @@ It is three local clients that share the same files and talk over `127.0.0.1`:
 | **VS Code extension** | A panel with your sample tests, **Run All**, **Submit**, and a native Statement tab. Compiles and runs locally with per-test diffs. |
 | **Terminal app** | A Rust TUI: problem catalog, contests, analytics, skill-model recommendations, and a goal-based practice plan. |
 
-Everything runs on your machine — no accounts, no servers, no tracking. CPOS never touches your judge passwords; submitting reuses the login already in your browser.
+CPOS runs locally and does not require a CPOS account or hosted service. Some judge features use public data; syncing account-specific progress may require your Codeforces or AtCoder handle, or an optional CSES session cookie. CPOS never asks for judge passwords, and submissions reuse the login already in your browser.
 
 ## Quick start
 
@@ -76,11 +76,14 @@ Then:
 - **Run & submit** — compile and diff samples locally; submit autofills the judge form in your browser
 - **Statements everywhere** — the full captured statement renders in VS Code and inside the terminal (LaTeX and diagrams included)
 - **Sample visualizer** — auto-detects what a sample input is (graph, tree, grid, intervals, permutation, …) and draws it, with an execution trace player that animates your own code on the drawing
-- **Practice engine** — a per-tag skill model scores unsolved problems across seven query modes (weakness, push, refresh, upsolve, explore, …), each pick with human-readable reasons
+- **Practice engine** — a per-tag skill model scores unsolved problems across seven modes (auto, weakness, push, refresh, upsolve, explore, and plan), with human-readable reasons and persistent include/exclude tag filters
 - **Goal plans** — set a rating goal, get topic readiness and an ordered problem plan to reach it
-- **Analytics** — rating history, topic breakdown, activity heatmap, streaks
+- **Multi-platform practice and progress** — browse Codeforces, CSES, and AtCoder problems; track AtCoder ratings and combine available activity into one streak
+- **Analytics** — Codeforces and AtCoder rating history, topic breakdown, activity heatmap, and streaks
 - **Contests** — upcoming and running Codeforces contests with countdowns
 - **Shared templates** — per-language templates used by VS Code, the terminal, and the browser editor alike
+
+**Platform notes:** AtCoder uses its own rating scale, rating history, contest dates, and contest-series categories; it does not provide consistent topic tags in CPOS's metadata source. CSES problems are searchable and their categories and progress are available, but CPOS has no reliable per-problem CSES rating, so CSES is excluded from rating-based recommendations and the goal-based Plan. CSES does not expose a public per-user submission history: the first progress sync is a baseline, and only progress newly observed on later syncs can be dated for streaks. See [CSES progress troubleshooting](TROUBLESHOOTING.md#cses-progress-not-syncing) for setup details.
 
 ## Documentation
 
@@ -102,7 +105,6 @@ Then:
 
 ## Roadmap
 
-- AtCoder in the terminal app (sync, analytics, recommendations — capture, submit, and the visualizer already work in the browser and VS Code)
 - CodeChef support
 - Contest mode with per-problem timers
 - Submission verdicts read back into CPOS

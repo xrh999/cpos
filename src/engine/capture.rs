@@ -179,12 +179,18 @@ fn recommend_response(query_string: &str) -> anyhow::Result<String> {
     let cache = Cache::open()?;
     let mut problems = cache.get_problems(Platform::Codeforces)?;
     problems.extend(cache.get_problems(Platform::Cses)?);
+    problems.extend(cache.get_problems(Platform::AtCoder)?);
     let submissions = cache.get_all_submissions()?;
-    let contests = cache.get_contests(Platform::Codeforces)?;
+    let mut contests = cache.get_contests(Platform::Codeforces)?;
+    contests.extend(cache.get_contests(Platform::AtCoder)?);
     let official = cache
         .get_rating_history(Platform::Codeforces)?
         .last()
         .map(|r| r.new_rating);
+    query.atcoder_rating = cache
+        .get_rating_history(Platform::AtCoder)?
+        .last()
+        .map(|rating| rating.new_rating);
 
     let report = practice::build_report(&problems, &submissions, &contests, official, &query);
     Ok(serde_json::json!({

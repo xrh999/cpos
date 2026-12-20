@@ -21,20 +21,63 @@ pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn draw_rating_graph(frame: &mut Frame, app: &App, area: Rect) {
-    let t = &app.theme;
-    let block = t.panel("Rating History");
-
-    if app.rating_history.is_empty() {
-        let msg = Paragraph::new(
-            "  No rating data yet. Set your Codeforces handle in Config, then press 'r'.",
-        )
-        .style(Style::default().fg(t.dim))
-        .block(block);
-        frame.render_widget(msg, area);
-        return;
+    match (app.rating_history.is_empty(), app.atcoder_rating_history.is_empty()) {
+        (false, false) => {
+            let columns = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+                .split(area);
+            draw_rating_series(
+                frame,
+                app,
+                columns[0],
+                "Codeforces Rating",
+                &app.rating_history,
+            );
+            draw_rating_series(
+                frame,
+                app,
+                columns[1],
+                "AtCoder Rating",
+                &app.atcoder_rating_history,
+            );
+        }
+        (false, true) => draw_rating_series(
+            frame,
+            app,
+            area,
+            "Codeforces Rating History",
+            &app.rating_history,
+        ),
+        (true, false) => draw_rating_series(
+            frame,
+            app,
+            area,
+            "AtCoder Rating History",
+            &app.atcoder_rating_history,
+        ),
+        (true, true) => {
+            let block = app.theme.panel("Rating History");
+            let msg = Paragraph::new(
+                "  No rating data yet. Set a Codeforces or AtCoder handle in Config, then press 'r'.",
+            )
+            .style(Style::default().fg(app.theme.dim))
+            .block(block);
+            frame.render_widget(msg, area);
+        }
     }
+}
 
-    let ratings: Vec<u32> = app.rating_history.iter().map(|r| r.new_rating).collect();
+fn draw_rating_series(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    title: &str,
+    history: &[crate::data::models::RatingChange],
+) {
+    let t = &app.theme;
+    let block = t.panel(title);
+    let ratings: Vec<u32> = history.iter().map(|rating| rating.new_rating).collect();
     let inner = block.inner(area);
     frame.render_widget(block, area);
 

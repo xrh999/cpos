@@ -79,6 +79,7 @@ impl Default for Config {
         let mut handles = HashMap::new();
         handles.insert("codeforces".to_string(), String::new());
         handles.insert("cses".to_string(), String::new());
+        handles.insert("atcoder".to_string(), String::new());
 
         let mut compile_commands = HashMap::new();
         let mut lang = |key: &str, compile: Option<&str>, run: &str, ext: &str| {

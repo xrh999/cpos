@@ -282,7 +282,27 @@ half-block cells. Formula rendering does not require a graphics protocol.
 
 ### CSES progress not syncing
 
-Set `cses_session` in config (see README) and use the browser companion on the CSES problem list.
+The terminal app can read CSES progress using the optional `cses_session` setting
+in `config.toml` (the value can be the raw `PHPSESSID`, `PHPSESSID=...`, or a
+cookie header containing `PHPSESSID`). To copy it, open your browser's developer
+tools while logged in to `cses.fi`, then find **Storage/Application → Cookies →
+cses.fi → PHPSESSID → Value**. Keep the cookie private; it grants access to your
+CSES session. Save the setting and press `r` in the terminal app to sync.
+
+Alternatively, while logged in, visit the CSES problem list in a browser with
+the CPOS browser companion enabled. It can send the visible solved/attempted
+status to the local CPOS app without entering the cookie in terminal config.
+
+After syncing, CPOS reports the CSES sync result in the terminal status message.
+If it says the cookie was rejected, copy the current value again and confirm you
+are logged in to CSES in that browser. If it reports that task status markers
+could not be found, the CSES page format may have changed; include that exact
+error in a bug report.
+
+CSES does not provide a public historical submission feed. The first progress
+sync is treated as a baseline, so older solved tasks are not assigned invented
+activity dates; only progress newly observed on a later sync can contribute to
+the shared streak.
 
 ---
 

@@ -100,11 +100,19 @@ surfaced for migration.
 
 The webview panel stores samples per solution file, runs compile-and-test locally, and can highlight multi-case sample input when block metadata is available. Panel chrome (themes, column layout) is client-side only and does not affect the localhost protocol.
 
-## Terminal sync
+## Terminal sync and practice data
 
-A background task fetches Codeforces API data (problems, submissions, rating, contests) into a local SQLite cache. Recommendations and analytics read from that cache during normal TUI use.
+Press `r` to refresh the local SQLite cache:
 
-Press `r` to refresh. CSES progress can be updated from the browser companion when a server-side session cookie is not configured.
+| Platform | Synced data | Account-specific data |
+| --- | --- | --- |
+| Codeforces | Problems, submissions, rating history, contests | Configured Codeforces handle |
+| AtCoder | Problems and difficulty, contests, submission history, rating history | Configured AtCoder handle |
+| CSES | Problem catalog and categories | Solved/attempted progress via an optional `PHPSESSID` cookie or the browser companion |
+
+Practice and analytics use the shared cache. AtCoder tasks retain their own rating scale, and AtCoder contest-series categories are used as tags because the metadata source has no consistent topic tags. CSES has no reliable per-problem rating, so its tasks are available in the catalog and progress views but excluded from rating-based recommendations and the Codeforces-specific goal Plan.
+
+CSES does not expose a public per-user historical submission feed. The first progress sync establishes a baseline; only progress first observed on later syncs can be recorded as activity, using the time it was observed. Older CSES streak dates cannot be reconstructed. The shared streak combines non-skipped submissions from all three platforms, using their available timestamps.
 
 ## Build and CI
 

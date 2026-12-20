@@ -606,6 +606,7 @@ async fn drain_refresh(app: &mut App) {
         loop {
             match rx.try_recv() {
                 Ok(RefreshMsg::Status(s)) => app.status_message = s,
+                Ok(RefreshMsg::CsesStatus(s)) => app.cses_sync_status = Some(s),
                 Ok(RefreshMsg::Contests(c)) => app.set_contests(c),
                 Ok(RefreshMsg::Done) => {
                     still_open = false;
@@ -627,13 +628,11 @@ async fn drain_refresh(app: &mut App) {
             let _ = app.load_from_cache().await;
             let n_problems = app.problems.len();
             let n_subs = app.submissions.len();
-            let cses_note = match app.cses_solved.len() {
-                n if n > 0 => format!(" · CSES ✓ ({n} solved)"),
-                _ if app.config.cses_session.is_some() => {
-                    " · CSES: cookie may be expired (use browser companion instead)".to_string()
-                }
-                _ => String::new(),
-            };
+            let cses_note = app
+                .cses_sync_status
+                .as_deref()
+                .map(|status| format!(" · {status}"))
+                .unwrap_or_default();
             app.status_message = if n_subs > 0 {
                 format!("Synced — {n_problems} problems, {n_subs} submissions{cses_note}")
             } else if let Some(h) = app.config.cf_handle() {
@@ -656,12 +655,24 @@ fn trigger_refresh(app: &mut App) {
     }
     let (tx, rx) = std::sync::mpsc::channel();
     app.refresh_rx = Some(rx);
+    app.cses_sync_status = None;
     app.loading = true;
     app.spinner_frame = 0;
     app.status_message = "Starting sync…".to_string();
     let handle = app.config.cf_handle().map(|s| s.to_string());
     let cses_session = app.config.cses_session.clone();
-    tokio::spawn(app::fetch_and_cache(handle, cses_session, tx));
+    let atcoder_handle = app
+        .config
+        .handles
+        .get("atcoder")
+        .filter(|handle| !handle.trim().is_empty())
+        .cloned();
+    tokio::spawn(app::fetch_and_cache(
+        handle,
+        cses_session,
+        atcoder_handle,
+        tx,
+    ));
 }
 
 /// Start working on the selected problem: scaffold the solution file, open the

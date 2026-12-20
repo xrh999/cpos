@@ -258,6 +258,30 @@ impl Cache {
         Ok(all)
     }
 
+    pub fn latest_submission_timestamp(&self, platform: Platform) -> Result<Option<i64>> {
+        let timestamp: Option<String> = self.conn.query_row(
+            "SELECT MAX(submitted_at) FROM submissions WHERE platform = ?1",
+            params![format!("{platform:?}")],
+            |row| row.get(0),
+        )?;
+        Ok(timestamp
+            .and_then(|value| chrono::DateTime::parse_from_rfc3339(&value).ok())
+            .map(|value| value.timestamp()))
+    }
+
+    pub fn clear_platform_history(&self, platform: Platform) -> Result<()> {
+        let platform = format!("{platform:?}");
+        self.conn.execute(
+            "DELETE FROM submissions WHERE platform = ?1",
+            params![platform],
+        )?;
+        self.conn.execute(
+            "DELETE FROM rating_history WHERE platform = ?1",
+            params![platform],
+        )?;
+        Ok(())
+    }
+
     pub fn upsert_rating_history(&self, platform: Platform, changes: &[RatingChange]) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
         let platform_str = format!("{:?}", platform);
